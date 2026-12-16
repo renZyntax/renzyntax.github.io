@@ -144,15 +144,19 @@ def sphere_cap(center, turn, radius, max_angle_degrees, rings, segments):
     return _to_world(local, center, turn), np.concatenate(triangles)
 
 
-def slit_on_sphere(center, turn, radius, half_width, half_height, top, rows):
-    """Rendija vertical pegada a una esfera: la pupila.
+def oval_on_sphere(center, turn, radius, half_width, half_height, top, rows):
+    """Óvalo vertical pegado a una esfera: la pupila.
 
     Su contorno es un óvalo de semiejes half_width y half_height en el plano u-v de la
-    pieza, cortado arriba en v = top: lo de más arriba quedaría bajo el párpado.
+    pieza, cortado arriba en v = top: lo de más arriba quedaría bajo el párpado. Las
+    filas van a pasos iguales de ángulo, no de altura, para que abajo quede redondo y
+    no en punta.
     Devuelve posiciones en cm y triángulos en sentido antihorario vistos desde afuera.
     """
-    heights = np.linspace(-half_height, top, rows + 1)[1:]
-    widths = half_width * np.sqrt(np.clip(1.0 - (heights / half_height) ** 2, 0, 1))
+    top_angle = np.arccos(np.clip(-top / half_height, -1.0, 1.0))
+    angles = np.linspace(0.0, top_angle, rows + 1)[1:]
+    heights = -half_height * np.cos(angles)
+    widths = half_width * np.sin(angles)
     # La punta de abajo es un solo vértice; cada fila de arriba tiene tres.
     u = np.concatenate([[0.0], np.stack([-widths, 0 * widths, widths], 1).ravel()])
     v = np.concatenate([[-half_height], np.repeat(heights, 3)])

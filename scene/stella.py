@@ -39,19 +39,22 @@ PUPIL_COLOR = sdf.hex_color("#0e0e10")
 PAW_COLOR = sdf.hex_color("#857c7f")
 
 # Cuerpo: (centro, radios) de los elipsoides y (inicio, fin, radio inicial, radio
-# final) de las cápsulas. Las piezas a pares van del lado de +X.
-HIP = ((0.0, 5.0, -3.6), (4.6, 5.4, 5.2))
-BELLY = ((0.0, 6.0, 0.8), (3.4, 3.3, 3.6))
-TORSO = ((0.0, 7.0, -3.0), (0.0, 12.0, 2.0), 4.3, 3.6)
-CHEST = ((0.0, 11.8, 3.2), (3.4, 4.8, 3.4))
-THIGH = ((3.3, 4.6, -1.5), (2.2, 3.8, 4.6))
+# final) de las cápsulas. Las piezas a pares van del lado de +X. Es flaca, como en sus
+# fotos, y se sienta como gata: la cadera baja y atrás, el muslo largo sobre el suelo.
+# Con la cadera, la panza y los muslos anchos, juntos y altos, parecía un conejo panzón
+# (él, 2026-12-16).
+HIP = ((0.0, 4.5, -3.8), (3.3, 4.1, 4.2))
+BELLY = ((0.0, 6.6, 0.0), (2.2, 2.3, 2.2))
+TORSO = ((0.0, 7.0, -3.5), (0.0, 12.0, 2.0), 3.4, 2.9)
+CHEST = ((0.0, 11.8, 3.4), (2.65, 4.6, 3.1))
+THIGH = ((2.7, 4.2, -1.6), (1.65, 3.0, 4.0))
 THIGH_TURN = sdf.rotation(x_degrees=22)
 HIND_LEG = ((3.1, 1.0, -2.2), (2.95, 0.85, 3.6), 1.05, 0.9)
 HIND_PAW = ((2.95, 0.72, 4.3), (1.05, 0.72, 1.4))
 UPPER_ARM = ((2.0, 12.4, 3.8), (2.05, 8.3, 4.9), 1.55, 1.2)
 FOREARM = ((2.05, 8.3, 4.9), (1.85, 1.8, 6.1), 1.2, 0.95)
 FRONT_PAW = ((1.85, 0.72, 6.7), (1.15, 0.75, 1.5))
-NECK = ((0.0, 15.0, 2.6), (0.0, 19.4, 3.8), 3.0, 2.45)
+NECK = ((0.0, 15.0, 2.6), (0.0, 19.4, 3.8), 2.8, 2.35)
 
 # Cabeza. El ancho del cráneo (7.5 cm) es la medida de referencia de las fotos.
 SKULL = ((0.0, 21.6, 4.4), (3.75, 3.3, 3.6))
@@ -78,30 +81,39 @@ LID_COVER = 1 / 3
 LID_THICKNESS = 0.08
 # Altura del borde del párpado de arriba, medida desde el centro del ojo.
 LID_EDGE = EYE_HALF_HEIGHT * (1 - 2 * LID_COVER)
-# La pupila es una rendija vertical un poco más alta que la abertura del ojo.
-PUPIL_HALF_HEIGHT = EYE_HALF_HEIGHT * 1.1
+# La pupila de todos los días es un óvalo vertical: solo se vuelve una rendija con
+# mucha luz o contra la luz (él, 2026-12-16). Medidas de punta a punta, en cm; lo de
+# arriba queda bajo el párpado.
+PUPIL_WIDTH = 1.0
+PUPIL_HEIGHT = 1.45
+# Los cubitos siguen con la rendija de antes, un poco más alta que la abertura del
+# ojo: él pidió el óvalo para la lisa.
+SLIT_HEIGHT = 2 * EYE_HALF_HEIGHT * 1.1
 
-# Orejas: casi tan altas como la cabeza, abiertas unos 23° hacia afuera y curvas por
-# todos lados, como en sus fotos: los bordes se abomban (es una hoja redondeada, no un
-# triángulo), la lámina es una cuchara honda y la punta se dobla hacia atrás, como las
-# de una elfa.
+# Orejas: abiertas unos 23° hacia afuera y curvas por todos lados, como en sus fotos:
+# los bordes se abomban (es una hoja redondeada, no un triángulo), la lámina es una
+# cuchara honda y la punta se dobla hacia atrás, como las de una elfa. Medidas en las
+# fotos, eran casi tan altas como la cabeza; van al 85 %, porque así parecía un conejo
+# (él, 2026-12-16). Lo curvo se divide por la escala, para que la cuchara y la punta
+# doblada no queden más planas; el grosor de la lámina no cambia.
+EAR_SCALE = 0.85
 EAR_BASE = (2.6, 23.9, 3.8)
 EAR_TURN = sdf.rotation(x_degrees=-8, y_degrees=25, z_degrees=-28)
-EAR_BASE_RADIUS = 2.5
-EAR_TIP_RADIUS = 0.85
-EAR_LENGTH = 5.4
-EAR_BULGE = 0.3
-EAR_CUP = 0.24
-EAR_BEND_START = 2.4
-EAR_TIP_BEND = 0.14
+EAR_BASE_RADIUS = 2.5 * EAR_SCALE
+EAR_TIP_RADIUS = 0.85 * EAR_SCALE
+EAR_LENGTH = 5.4 * EAR_SCALE
+EAR_BULGE = 0.3 * EAR_SCALE
+EAR_CUP = 0.24 / EAR_SCALE
+EAR_BEND_START = 2.4 * EAR_SCALE
+EAR_TIP_BEND = 0.14 / EAR_SCALE
 # Radio del canto redondeado de la oreja: con el canto en ángulo recto, la malla lisa
 # queda dentada en el borde.
 EAR_RIM_RADIUS = 0.2
 
 # Cola: sale de atrás, baja al suelo y rodea la pata trasera izquierda (-X).
-TAIL_ROOT = (0.0, 3.2, -8.3)
+TAIL_ROOT = (0.0, 3.2, -8.0)
 TAIL_CENTER_Z = -0.6
-TAIL_RADII_XZ = (7.0, 8.6)
+TAIL_RADII_XZ = (6.1, 8.6)
 TAIL_START_HEIGHT = 2.6
 TAIL_ANGLES_DEGREES = (-90.0, -235.0)
 TAIL_THICKNESS = (0.95, 0.45)
@@ -126,14 +138,15 @@ class Stella:
 
     ear_thickness: grosor de las orejas; en cubitos, dos cubitos, para que la lámina
         curva no quede con huecos.
-    pupil_width: ancho de la pupila, una rendija vertical.
+    pupil_width, pupil_height: ancho y alto de la pupila, de punta a punta.
     has_eyeballs: False deja el hueco del ojo vacío, para poner un ojo aparte.
     has_amber: False quita el toque ámbar junto a la pupila, que en cubitos pinta de
         amarillo el ojo entero.
     """
 
     ear_thickness: float = 0.4
-    pupil_width: float = 0.22
+    pupil_width: float = PUPIL_WIDTH
+    pupil_height: float = PUPIL_HEIGHT
     has_eyeballs: bool = True
     has_amber: bool = True
 
@@ -183,10 +196,11 @@ class Stella:
         shape = _Shape(track_material)
         mirrored = sdf.mirror_x(points)
 
-        # Cuerpo: cadera, panza, torso y pecho, muy unidos entre sí.
+        # Cuerpo: cadera, panza, torso y pecho, muy unidos entre sí. Una unión más
+        # suave también le suma volumen: con 2.0 en la panza, se veía panzona.
         shape.add(sdf.ellipsoid(points, *HIP), SKIN, 0.0)
-        shape.add(sdf.ellipsoid(points, *BELLY), SKIN, 2.0)
-        shape.add(sdf.round_cone(points, *TORSO), SKIN, 2.0)
+        shape.add(sdf.ellipsoid(points, *BELLY), SKIN, 1.5)
+        shape.add(sdf.round_cone(points, *TORSO), SKIN, 1.6)
         shape.add(sdf.ellipsoid(points, *CHEST), SKIN, 1.5)
 
         # Patas de atrás: el muslo doblado al costado y el pie apoyado hacia adelante.
@@ -268,11 +282,11 @@ class Stella:
     def _eye_color(self, points, _spot_points):
         local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
         u, v = local[..., 0], local[..., 1]
-        # La pupila: una rendija vertical con las puntas finas.
+        # La pupila: un óvalo vertical; si es muy angosto, una rendija.
         pupil_half = (
             self.pupil_width
             / 2
-            * np.sqrt(np.clip(1.0 - (v / PUPIL_HALF_HEIGHT) ** 2, 0.0, 1.0))
+            * np.sqrt(np.clip(1.0 - (v / (self.pupil_height / 2)) ** 2, 0.0, 1.0))
         )
         in_pupil = sdf.smoothstep(pupil_half + 0.03, pupil_half - 0.03, np.abs(u))
         return sdf.mix_colors(self.iris_color(points), PUPIL_COLOR, in_pupil)

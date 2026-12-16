@@ -39,9 +39,13 @@ class BlenderError(Exception):
 def build_voxel_stella(path: Path) -> None:
     """Escribe en path la muestra en cubitos."""
     # La oreja, de dos cubitos de grosor para que la lámina curva no quede con huecos;
-    # la pupila, de un cubito de ancho, y sin el ámbar, que pintaría el ojo de amarillo.
+    # la pupila, una rendija de un cubito de ancho, y sin el ámbar, que pintaría el ojo
+    # de amarillo.
     model = stella.Stella(
-        ear_thickness=2 * VOXEL_SIZE_CM, pupil_width=VOXEL_SIZE_CM, has_amber=False
+        ear_thickness=2 * VOXEL_SIZE_CM,
+        pupil_width=VOXEL_SIZE_CM,
+        pupil_height=stella.SLIT_HEIGHT,
+        has_amber=False,
     )
     grid = voxels.voxelize(model.distance, stella.BOUNDS, VOXEL_SIZE_CM)
     gltf.write_glb(path, voxels.build_mesh(grid, model))

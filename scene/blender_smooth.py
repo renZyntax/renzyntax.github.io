@@ -212,12 +212,12 @@ def add_eyes(model):
         for eye in eyes
     ]
     pupil_parts = [
-        surface.slit_on_sphere(
+        surface.oval_on_sphere(
             eye.center,
             eye.turn,
             eye.radius + PUPIL_LIFT_CM,
             model.pupil_width / 2,
-            stella.PUPIL_HALF_HEIGHT,
+            model.pupil_height / 2,
             stella.LID_EDGE + PUPIL_UNDER_LID_CM,
             PUPIL_ROWS,
         )
