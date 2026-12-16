@@ -77,16 +77,19 @@ EYE_TILT_DEGREES = 10.0
 LID_COVER = 1 / 3
 LID_THICKNESS = 0.08
 
-# Orejas: casi tan altas como la cabeza, abiertas unos 23° hacia afuera, con la punta
-# redondeada y doblada hacia atrás, como las de una elfa.
+# Orejas: casi tan altas como la cabeza, abiertas unos 23° hacia afuera y curvas por
+# todos lados, como en sus fotos: los bordes se abomban (es una hoja redondeada, no un
+# triángulo), la lámina es una cuchara honda y la punta se dobla hacia atrás, como las
+# de una elfa.
 EAR_BASE = (2.6, 23.9, 3.8)
 EAR_TURN = sdf.rotation(x_degrees=-8, y_degrees=25, z_degrees=-28)
 EAR_BASE_RADIUS = 2.5
 EAR_TIP_RADIUS = 0.85
 EAR_LENGTH = 5.4
-EAR_CUP = 0.16
-EAR_BEND_START = 3.2
-EAR_TIP_BEND = 0.06
+EAR_BULGE = 0.3
+EAR_CUP = 0.24
+EAR_BEND_START = 2.4
+EAR_TIP_BEND = 0.14
 
 # Cola: sale de atrás, baja al suelo y rodea la pata trasera izquierda (-X).
 TAIL_ROOT = (0.0, 3.2, -8.3)
@@ -114,14 +117,18 @@ class Eye:
 class Stella:
     """Stella sentada. Los parámetros ajustan lo fino a cada estilo.
 
-    ear_thickness: grosor de las orejas; en cubitos, al menos un cubito.
+    ear_thickness: grosor de las orejas; en cubitos, dos cubitos, para que la lámina
+        curva no quede con huecos.
     pupil_width: ancho de la pupila, una rendija vertical.
     has_eyeballs: False deja el hueco del ojo vacío, para poner un ojo aparte.
+    has_amber: False quita el toque ámbar junto a la pupila, que en cubitos pinta de
+        amarillo el ojo entero.
     """
 
     ear_thickness: float = 0.4
     pupil_width: float = 0.22
     has_eyeballs: bool = True
+    has_amber: bool = True
 
     def distance(self, points):
         """Distancia de cada punto a la piel: negativa adentro."""
@@ -241,9 +248,8 @@ class Stella:
         local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
         u, v = local[..., 0], local[..., 1]
         radius = np.sqrt(u * u + v * v) / EYE_HALF_WIDTH
-        color = sdf.mix_colors(
-            IRIS_COLOR, IRIS_AMBER_COLOR, sdf.smoothstep(0.55, 0.15, radius)
-        )
+        amber = sdf.smoothstep(0.55, 0.15, radius) if self.has_amber else 0.0
+        color = sdf.mix_colors(IRIS_COLOR, IRIS_AMBER_COLOR, amber)
         color = sdf.mix_colors(color, LIMBUS_COLOR, sdf.smoothstep(0.75, 0.95, radius))
         # La pupila: una rendija vertical con las puntas finas.
         pupil_half = (
@@ -313,13 +319,20 @@ def _eye_opening(eye_local):
 def _ear_outline_and_side(local):
     """Silueta de la oreja en su plano y de qué lado de la lámina queda cada punto.
 
-    La lámina se curva: los bordes van hacia adelante (la oreja es una cuchara) y la
-    punta se dobla hacia atrás. side > 0 es el lado de adentro, el que mira al frente.
+    La silueta tiene los bordes abombados, más arriba de la mitad. La lámina se curva:
+    los bordes van hacia adelante (la oreja es una cuchara) y la punta se dobla hacia
+    atrás. side > 0 es el lado de adentro, el que mira al frente.
     """
     u, v, w = local[..., 0], local[..., 1], local[..., 2]
     outline = sdf.uneven_capsule_2d(u, v, EAR_BASE_RADIUS, EAR_TIP_RADIUS, EAR_LENGTH)
-    middle = EAR_CUP * u * u - EAR_TIP_BEND * np.maximum(v - EAR_BEND_START, 0.0) ** 2
-    return outline, w - middle
+    reach = EAR_LENGTH + EAR_TIP_RADIUS
+    outline = outline - EAR_BULGE * np.sin(np.pi * np.clip(v / reach, 0.0, 1.0))
+    bend = np.maximum(v - EAR_BEND_START, 0.0)
+    middle = EAR_CUP * u * u - EAR_TIP_BEND * bend * bend
+    # Donde la lámina se curva mucho, w - middle crece más rápido que la distancia de
+    # verdad: dividir por su pendiente mantiene el grosor de la oreja parejo.
+    slope = np.sqrt(1.0 + (2 * EAR_CUP * u) ** 2 + (2 * EAR_TIP_BEND * bend) ** 2)
+    return outline, (w - middle) / slope
 
 
 def _tail_pieces():
