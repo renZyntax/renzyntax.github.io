@@ -1,0 +1,12 @@
+# Datos de la portada. Salen del CV vigente: si el CV cambia, se cambian aquí.
+name = "Renzo Diaz"
+role = "Desarrollador backend junior · Python"
+location = "Lima, Perú"
+
+[[links]]
+label = "GitHub"
+url = "https://github.com/renZyntax"
+
+[[links]]
+label = "LinkedIn"
+url = "https://www.linkedin.com/in/renzoenriquediaz"

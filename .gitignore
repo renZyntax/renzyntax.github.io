@@ -1,0 +1,13 @@
+# Entorno de Python y cachés de las herramientas
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# El sitio generado: lo arma build_site.py, en local y en GitHub Actions
+dist/
+
+# Capturas de la revisión en el navegador (se toman en local)
+screenshots/
+
+.DS_Store

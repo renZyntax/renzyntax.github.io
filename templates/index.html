@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ profile.name }} · {{ profile.role }}</title>
+  <style>
+    /* Colores del tema de la terminal: fondo #011627, texto #d6deeb y cian #00ffff. */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #011627;
+      color: #d6deeb;
+      font-family: system-ui, sans-serif;
+    }
+    main { padding: 2rem; }
+    h1 { margin: 0 0 0.5rem; }
+    p { margin: 0.25rem 0; }
+    ul { display: flex; gap: 1.5rem; margin: 1.5rem 0 0; padding: 0; list-style: none; }
+    a { color: #00ffff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>{{ profile.name }}</h1>
+    <p>{{ profile.role }}</p>
+    <p>{{ profile.location }}</p>
+    <ul>
+      {%- for link in profile.links %}
+      <li><a href="{{ link.url }}">{{ link.label }}</a></li>
+      {%- endfor %}
+    </ul>
+  </main>
+</body>
+</html>

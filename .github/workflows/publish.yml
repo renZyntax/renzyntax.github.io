@@ -1,0 +1,59 @@
+# Publica el sitio en GitHub Pages en cada push a main.
+# La primera parte revisa el código con ruff, corre las pruebas con pytest y genera el
+# sitio con build_site.py, que se detiene si queda un dato por completar. Solo si todo
+# eso pasa, la segunda parte publica dist/. Si algo falla, sigue la versión anterior.
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Una publicación a la vez: si llega otro push mientras corre una, espera su turno.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # Las mismas versiones que en local, fijadas en requirements.txt.
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+      - name: Revisar errores
+        run: ruff check
+      - name: Revisar formato
+        run: ruff format --check --diff
+      - name: Pruebas
+        run: python -m pytest
+      - name: Generar el sitio
+        run: python build_site.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Los permisos que pide GitHub Pages para publicar, solo en esta parte.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

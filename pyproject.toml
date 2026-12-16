@@ -1,0 +1,15 @@
+# Configuración de Ruff (revisa errores y formato) y de pytest (corre las pruebas).
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+
+[tool.ruff.lint]
+# E/W pycodestyle · F pyflakes · I imports · N nombres (PEP 8) · UP moderniza
+# B bugs · SIM simplifica
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+# Las pruebas importan build_site.py desde la raíz del repo.
+pythonpath = ["."]
+testpaths = ["tests"]
