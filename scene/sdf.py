@@ -118,6 +118,16 @@ def smooth_subtract(a, b, blend):
     return -smooth_union(-a, b, blend)
 
 
+def round_intersection(a, b, radius):
+    """Lo común a dos figuras, con el canto redondeado con ese radio, en cm.
+
+    Es la fórmula de hg_sdf (https://mercury.sexy/hg_sdf/): exacta cuando las dos
+    pieles se cruzan en ángulo recto, como el borde y las caras de una lámina.
+    """
+    corner = np.hypot(np.maximum(a + radius, 0.0), np.maximum(b + radius, 0.0))
+    return np.minimum(-radius, np.maximum(a, b)) + corner
+
+
 def smoothstep(edge0, edge1, x):
     """Pasa de 0 a 1 sin saltos entre edge0 y edge1 (también si edge0 > edge1)."""
     t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
@@ -234,6 +244,14 @@ def srgb_to_linear(color):
     """Convierte colores sRGB (los de un #rrggbb, de 0 a 1) a luz lineal."""
     color = np.asarray(color, dtype=np.float64)
     return np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4)
+
+
+def linear_to_srgb(color):
+    """Convierte luz lineal (de 0 a 1) a sRGB: lo contrario de srgb_to_linear."""
+    color = np.clip(np.asarray(color, dtype=np.float64), 0.0, 1.0)
+    return np.where(
+        color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055
+    )
 
 
 def hex_color(code):

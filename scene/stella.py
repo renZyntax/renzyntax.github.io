@@ -76,6 +76,10 @@ EYE_HALF_HEIGHT = EYE_HALF_WIDTH / 1.4
 EYE_TILT_DEGREES = 10.0
 LID_COVER = 1 / 3
 LID_THICKNESS = 0.08
+# Altura del borde del párpado de arriba, medida desde el centro del ojo.
+LID_EDGE = EYE_HALF_HEIGHT * (1 - 2 * LID_COVER)
+# La pupila es una rendija vertical un poco más alta que la abertura del ojo.
+PUPIL_HALF_HEIGHT = EYE_HALF_HEIGHT * 1.1
 
 # Orejas: casi tan altas como la cabeza, abiertas unos 23° hacia afuera y curvas por
 # todos lados, como en sus fotos: los bordes se abomban (es una hoja redondeada, no un
@@ -90,6 +94,9 @@ EAR_BULGE = 0.3
 EAR_CUP = 0.24
 EAR_BEND_START = 2.4
 EAR_TIP_BEND = 0.14
+# Radio del canto redondeado de la oreja: con el canto en ángulo recto, la malla lisa
+# queda dentada en el borde.
+EAR_RIM_RADIUS = 0.2
 
 # Cola: sale de atrás, baja al suelo y rodea la pata trasera izquierda (-X).
 TAIL_ROOT = (0.0, 3.2, -8.3)
@@ -226,9 +233,11 @@ class Stella:
         local = sdf.to_local(mirrored, EAR_BASE, EAR_TURN)
         outline, side = _ear_outline_and_side(local)
         shell = np.abs(side) - self.ear_thickness / 2
+        rim_radius = min(EAR_RIM_RADIUS, self.ear_thickness / 2)
+        sheet = sdf.round_intersection(outline, shell, rim_radius)
         # Lo que queda de la oreja por debajo de su base iría dentro de la cabeza.
         below_base = -(local[..., 1] + 0.8)
-        return np.maximum(np.maximum(outline, shell), below_base)
+        return np.maximum(sheet, below_base)
 
     def _ear_color(self, points, spot_points):
         local = sdf.to_local(sdf.mirror_x(points), EAR_BASE, EAR_TURN)
@@ -244,21 +253,29 @@ class Stella:
         facing_front = sdf.smoothstep(-0.05, 0.05, side)
         return sdf.mix_colors(outer, inner, facing_front)
 
-    def _eye_color(self, points, _spot_points):
+    def iris_color(self, points):
+        """Color sRGB del ojo en cada punto, sin la pupila.
+
+        La muestra lisa pinta así sus ojos, que van aparte, con la pupila encima.
+        """
         local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
         u, v = local[..., 0], local[..., 1]
         radius = np.sqrt(u * u + v * v) / EYE_HALF_WIDTH
         amber = sdf.smoothstep(0.55, 0.15, radius) if self.has_amber else 0.0
         color = sdf.mix_colors(IRIS_COLOR, IRIS_AMBER_COLOR, amber)
-        color = sdf.mix_colors(color, LIMBUS_COLOR, sdf.smoothstep(0.75, 0.95, radius))
+        return sdf.mix_colors(color, LIMBUS_COLOR, sdf.smoothstep(0.75, 0.95, radius))
+
+    def _eye_color(self, points, _spot_points):
+        local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
+        u, v = local[..., 0], local[..., 1]
         # La pupila: una rendija vertical con las puntas finas.
         pupil_half = (
             self.pupil_width
             / 2
-            * np.sqrt(np.clip(1.0 - (v / (EYE_HALF_HEIGHT * 1.1)) ** 2, 0.0, 1.0))
+            * np.sqrt(np.clip(1.0 - (v / PUPIL_HALF_HEIGHT) ** 2, 0.0, 1.0))
         )
         in_pupil = sdf.smoothstep(pupil_half + 0.03, pupil_half - 0.03, np.abs(u))
-        return sdf.mix_colors(color, PUPIL_COLOR, in_pupil)
+        return sdf.mix_colors(self.iris_color(points), PUPIL_COLOR, in_pupil)
 
 
 class _Shape:
@@ -308,7 +325,7 @@ def _lemon(eye_local):
 
 def _lid_edge(eye_local):
     """Altura del borde del párpado de arriba, en las coordenadas del ojo."""
-    return np.full(eye_local.shape[:-1], EYE_HALF_HEIGHT * (1 - 2 * LID_COVER))
+    return np.full(eye_local.shape[:-1], LID_EDGE)
 
 
 def _eye_opening(eye_local):
