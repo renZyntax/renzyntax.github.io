@@ -2,6 +2,9 @@
 
 Antes de escribir nada, revisa que no quede ningún dato por completar: si encuentra
 un marcador [DATO: …], se detiene y dice en qué archivo y en qué línea está.
+También revisa que cada certificado de content/certificates/ tenga su nombre, quién
+lo emite, la fecha y el enlace https, y se salta los archivos que empiezan con «_»,
+como la plantilla.
 Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
 a la raíz del sitio: static/fonts/ queda en /fonts/.
 """
@@ -9,7 +12,9 @@ a la raíz del sitio: static/fonts/ queda en /fonts/.
 import shutil
 import sys
 import tomllib
+from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
@@ -29,6 +34,10 @@ class MissingDataError(Exception):
     """Queda un dato marcado con [DATO: …] en el contenido o en las plantillas."""
 
 
+class InvalidCertificateError(Exception):
+    """Un certificado de content/certificates/ está incompleto o mal escrito."""
+
+
 def find_placeholders(directories: list[Path]) -> list[str]:
     """Devuelve «archivo:línea: texto» por cada marcador [DATO: …] encontrado."""
     findings = []
@@ -42,6 +51,62 @@ def find_placeholders(directories: list[Path]) -> list[str]:
                     relative_path = path.relative_to(directory.parent)
                     findings.append(f"{relative_path}:{line_number}: {line.strip()}")
     return findings
+
+
+def find_certificate_problems(content_dir: Path) -> list[str]:
+    """Devuelve «archivo: problema» por cada certificado incompleto o mal escrito."""
+    certificates_dir = content_dir / "certificates"
+    if not certificates_dir.is_dir():
+        return []
+
+    missing_text_fields = (
+        ("name", "falta name (el nombre del certificado)"),
+        ("issuer", "falta issuer (quién lo emite)"),
+    )
+    missing_date = "falta date (la fecha, sin comillas: AAAA-MM-DD)"
+    missing_url = "falta url (el enlace para comprobarlo, con https://)"
+    wrong_date = "date debe ser una fecha sin comillas: AAAA-MM-DD"
+    wrong_url = "url debe ser un enlace completo que empiece con https://"
+
+    problems = []
+    for path in sorted(certificates_dir.glob("*.toml")):
+        if not path.is_file() or path.name.startswith("_"):
+            continue
+        relative_path = path.relative_to(content_dir.parent)
+        try:
+            with path.open("rb") as certificate_file:
+                data = tomllib.load(certificate_file)
+        except tomllib.TOMLDecodeError as error:
+            problems.append(f"{relative_path}: no se pudo leer: {error}")
+            continue
+
+        for field, missing_message in missing_text_fields:
+            value = data.get(field)
+            if field not in data or (isinstance(value, str) and not value.strip()):
+                problems.append(f"{relative_path}: {missing_message}")
+            elif not isinstance(value, str):
+                message = f"{field} debe ser texto entre comillas"
+                problems.append(f"{relative_path}: {message}")
+
+        value = data.get("date")
+        if "date" not in data or (isinstance(value, str) and not value.strip()):
+            problems.append(f"{relative_path}: {missing_date}")
+        elif not isinstance(value, date) or isinstance(value, datetime):
+            # En Python, datetime hereda de date; aquí solo vale una fecha sin hora.
+            problems.append(f"{relative_path}: {wrong_date}")
+
+        value = data.get("url")
+        if "url" not in data or (isinstance(value, str) and not value.strip()):
+            problems.append(f"{relative_path}: {missing_url}")
+        else:
+            try:
+                parts = urlsplit(value) if isinstance(value, str) else None
+            except ValueError:
+                parts = None
+            if parts is None or parts.scheme != "https" or not parts.netloc:
+                problems.append(f"{relative_path}: {wrong_url}")
+
+    return problems
 
 
 def load_profile(content_dir: Path) -> dict:
@@ -59,6 +124,13 @@ def build_site(
         raise MissingDataError(
             "El sitio no se generó: quedan datos por completar.\n"
             + "\n".join(placeholders)
+        )
+
+    certificate_problems = find_certificate_problems(content_dir)
+    if certificate_problems:
+        raise InvalidCertificateError(
+            "El sitio no se generó: hay certificados incompletos o mal escritos.\n"
+            + "\n".join(certificate_problems)
         )
 
     # autoescape: un «<» o un «&» en los datos se muestra como texto, no como HTML.
@@ -83,10 +155,10 @@ def build_site(
 
 
 def main() -> int:
-    """Genera el sitio; devuelve 1 si falta algún dato."""
+    """Genera el sitio; devuelve 1 si falta un dato o hay un certificado mal escrito."""
     try:
         build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, OUTPUT_DIR)
-    except MissingDataError as error:
+    except (MissingDataError, InvalidCertificateError) as error:
         print(error, file=sys.stderr)
         return 1
     print(f"Sitio generado en {OUTPUT_DIR.relative_to(ROOT_DIR)}/")

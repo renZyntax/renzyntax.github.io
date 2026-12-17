@@ -1,0 +1,20 @@
+# Plantilla de un certificado. No se publica: build_site.py se salta los archivos
+# que empiezan con «_».
+#
+# Para sumar un certificado, copia este archivo en esta misma carpeta con un nombre
+# sin «_» al inicio (por ejemplo, nombre-del-curso.toml), llena sus cuatro datos y
+# súbelo con git push. Si falta uno o está mal escrito, el sitio no se genera y el
+# error dice qué archivo y qué dato revisar.
+
+# El nombre del certificado, como figura en él.
+name = ""
+
+# Quién lo emite: la universidad, la empresa o la plataforma.
+issuer = ""
+
+# La fecha en que lo obtuviste, sin comillas. Quita el «#» de la línea de abajo y
+# cambia AAAA-MM-DD por la fecha: año, mes y día.
+# date = AAAA-MM-DD
+
+# El enlace para comprobarlo. Empieza con https://.
+url = ""
