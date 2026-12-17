@@ -26,6 +26,13 @@ STELLA_TURN_DEGREES = 45.0
 STELLA_SCALE = 1.5
 STELLA_TURN = sdf.rotation(y_degrees=STELLA_TURN_DEGREES)
 
+# La lámpara (cm): la base va en la esquina de adelante a la derecha de la mesa. Su
+# pantalla sale de LAMP_HEAD y mira a LAMP_TARGET, en la mesa, delante del mouse. Si
+# mirara al centro de la mesa, quedaría de espaldas a la cámara: se vería como una bola.
+LAMP_ELBOW = (184.0, 114.0, 60.0)
+LAMP_HEAD = (168.0, 112.0, 54.0)
+LAMP_TARGET = (144.0, float(DESK_TOP), 66.0)
+
 # Colores sRGB (de 0 a 1) de cada elemento del cuarto.
 FLOOR_TONES = np.array(
     [
@@ -178,22 +185,32 @@ def _build_desk() -> pieces.Piece:
     return pieces.Piece("desk", tuple(parts), voxel_size=2)
 
 
+def _lamp_axis_point(distance: float) -> tuple[float, float, float]:
+    """Punto del eje de la pantalla de la lámpara, a `distance` cm de LAMP_HEAD."""
+    head = np.array(LAMP_HEAD)
+    axis = np.array(LAMP_TARGET) - head
+    point = head + distance * axis / np.linalg.norm(axis)
+    return float(point[0]), float(point[1]), float(point[2])
+
+
 def _build_lamp() -> pieces.Piece:
-    # En la esquina de adelante, a la izquierda de la Mac (x <= 46): detrás de ella,
-    # desde la cámara parecía que la lámpara salía de la Mac.
-    shade_outer = pieces.cone_part((40, 119, 52), (40, 110, 52), 3, 6, LAMP_COLOR)
+    # Toda a la derecha del mouse (x > 147), para que su caja no cruce la de él. Detrás
+    # de la Mac, desde la cámara parecía que la lámpara salía de ella.
+    shade_outer = pieces.cone_part(
+        _lamp_axis_point(0), _lamp_axis_point(9), 3, 6, LAMP_COLOR
+    )
     shade_hole = functools.partial(
         sdf.round_cone,
-        start=(40, 117, 52),
-        end=(40, 108, 52),
+        start=_lamp_axis_point(2),
+        end=_lamp_axis_point(11),
         start_radius=2,
         end_radius=5,
     )
     parts = (
-        pieces.cylinder_part((40, DESK_TOP, 64), 5, 2, LAMP_COLOR),
-        pieces.capsule_part((40, 78, 64), (38, 106, 66), 1.2, LAMP_COLOR),
-        pieces.sphere_part((38, 106, 66), 2, LAMP_COLOR),
-        pieces.capsule_part((38, 106, 66), (40, 116, 52), 1.2, LAMP_COLOR),
+        pieces.cylinder_part((180, DESK_TOP, 64), 5, 2, LAMP_COLOR),
+        pieces.capsule_part((180, 78, 64), LAMP_ELBOW, 1.2, LAMP_COLOR),
+        pieces.sphere_part(LAMP_ELBOW, 2, LAMP_COLOR),
+        pieces.capsule_part(LAMP_ELBOW, LAMP_HEAD, 1.2, LAMP_COLOR),
         pieces.carve(shade_outer, shade_hole),
     )
     return pieces.Piece("lamp", parts, voxel_size=1)
@@ -343,7 +360,7 @@ def build_pieces() -> list[pieces.Piece]:
     )
     lamp_bulb = pieces.Piece(
         "lamp_bulb",
-        (pieces.sphere_part((40, 105, 52), 2.5, LAMP_BULB_COLOR),),
+        (pieces.sphere_part(_lamp_axis_point(14), 2.5, LAMP_BULB_COLOR),),
         voxel_size=1,
     )
     monitor_panel = pieces.box_part((79, 88, 12), (141, 126, 18), MONITOR_PANEL_COLOR)
