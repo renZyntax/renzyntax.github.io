@@ -102,6 +102,47 @@ def uneven_capsule_2d(u, v, bottom_radius, top_radius, height):
     return np.where(k < 0.0, near_bottom, near_rest)
 
 
+def box(points, low, high, radius=0.0):
+    """Distancia exacta a una caja alineada a los ejes, con cantos redondeados."""
+    low = np.asarray(low, dtype=points.dtype)
+    high = np.asarray(high, dtype=points.dtype)
+    center = (low + high) * 0.5
+    half = (high - low) * 0.5 - radius
+    delta = np.abs(points - center) - half
+    outside = np.linalg.norm(np.maximum(delta, 0.0), axis=-1)
+    inside = np.minimum(np.max(delta, axis=-1), 0.0)
+    return outside + inside - radius
+
+
+def turned_box(points, center, size, turn):
+    """Distancia exacta a una caja centrada en center y girada con turn."""
+    local = to_local(points, center, turn)
+    half = np.asarray(size, dtype=points.dtype) * 0.5
+    return box(local, -half, half)
+
+
+def cylinder(points, base, radius, height):
+    """Distancia exacta a un cilindro vertical, con la base en base y ese alto."""
+    half_height = height * 0.5
+    center = (base[0], base[1] + half_height, base[2])
+    local = to_local(points, center)
+    radial = np.hypot(local[..., 0], local[..., 2]) - radius
+    vertical = np.abs(local[..., 1]) - half_height
+    outside = np.hypot(np.maximum(radial, 0.0), np.maximum(vertical, 0.0))
+    inside = np.minimum(np.maximum(radial, vertical), 0.0)
+    return outside + inside
+
+
+def torus(points, center, major_radius, minor_radius, axis=1):
+    """Distancia exacta a un toro cuyo eje es axis (0 = X, 1 = Y, 2 = Z)."""
+    if axis not in (0, 1, 2):
+        raise ValueError(f"axis debe ser 0, 1 o 2, no {axis}")
+    local = to_local(points, center)
+    first, second = (index for index in range(3) if index != axis)
+    ring = np.hypot(local[..., first], local[..., second]) - major_radius
+    return np.hypot(ring, local[..., axis]) - minor_radius
+
+
 def smooth_union(a, b, blend):
     """Une dos figuras redondeando la juntura en un ancho de unos `blend` cm."""
     if blend <= 0:

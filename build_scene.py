@@ -1,24 +1,27 @@
 """Arma los modelos 3D a partir de scene/ y los escribe como archivos .glb.
 
-Por ahora arma a Stella en cubitos, con numpy y pygltflib: el estilo que él eligió en
-la Fase 4 (2026-12-16).
+Arma a Stella y el cuarto completo en cubitos, con numpy y pygltflib: el estilo que él
+eligió en la Fase 4 (2026-12-16).
 
 Uso: .venv/bin/python build_scene.py --out CARPETA
 """
 
 import argparse
+import functools
 import gzip
 import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import pygltflib
 
-from scene import gltf, stella, voxels
+from scene import gltf, room, stella, voxels
 
 # Con cubitos de 0.8 cm las orejas pierden su curva; con 0.6 cm se nota.
 VOXEL_SIZE_CM = 0.6
 VOXEL_FILE_NAME = "stella-voxels.glb"
+ROOM_FILE_NAME = "cuarto.glb"
 
 
 def make_voxel_stella() -> stella.Stella:
@@ -43,6 +46,47 @@ def build_voxel_stella(path: Path) -> None:
     gltf.write_glb(path, voxels.build_mesh(grid, model))
 
 
+def _shifted_scene_distance(
+    points: np.ndarray,
+    origin: tuple[float, float, float],
+) -> np.ndarray:
+    """Evalúa la distancia del cuarto para puntos en coordenadas de una pieza."""
+    return room.scene_distance(points + np.asarray(origin, dtype=points.dtype))
+
+
+def build_room_nodes() -> list[gltf.SceneNode]:
+    """Arma los nodos del cuarto en cubitos, con Stella sentada adentro."""
+    nodes: list[gltf.SceneNode] = []
+    for piece in room.build_pieces():
+        grid = voxels.voxelize(piece.distance, piece.bounds, piece.voxel_size)
+        shadow = functools.partial(_shifted_scene_distance, origin=piece.origin)
+        mesh = voxels.build_mesh(
+            grid,
+            piece,
+            sides=piece.sides,
+            shadow_distance=shadow,
+            far_shadow_reach=room.ROOM_SHADOW_REACH,
+        )
+        nodes.append(gltf.SceneNode(piece.name, mesh, translation=piece.origin))
+    model = make_voxel_stella()
+    grid = voxels.voxelize(model.distance, stella.BOUNDS, VOXEL_SIZE_CM)
+    nodes.append(
+        gltf.SceneNode(
+            "stella",
+            voxels.build_mesh(grid, model),
+            translation=room.STELLA_POSITION,
+            turn_y_degrees=room.STELLA_TURN_DEGREES,
+            scale=room.STELLA_SCALE,
+        )
+    )
+    return nodes
+
+
+def build_room(path: Path) -> None:
+    """Escribe en path el cuarto completo en cubitos."""
+    gltf.write_scene_glb(path, build_room_nodes())
+
+
 def count_triangles(path: Path) -> int:
     """Cuenta los triángulos de un .glb, sumando los de todas sus piezas."""
     model = pygltflib.GLTF2().load(str(path))
@@ -65,17 +109,26 @@ def describe(path: Path, seconds: float) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Arma a Stella en cubitos y resume cómo salió."""
-    parser = argparse.ArgumentParser(description="Arma a Stella en cubitos.")
+    """Arma a Stella y el cuarto en cubitos y resume cómo salió cada archivo."""
+    parser = argparse.ArgumentParser(
+        description="Arma a Stella y el cuarto en cubitos."
+    )
     parser.add_argument(
-        "--out", type=Path, required=True, help="carpeta donde se escribe el .glb"
+        "--out",
+        type=Path,
+        required=True,
+        help="carpeta donde se escriben los archivos .glb",
     )
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / VOXEL_FILE_NAME
-    started = time.perf_counter()
-    build_voxel_stella(path)
-    print(describe(path, time.perf_counter() - started))
+    for file_name, builder in (
+        (VOXEL_FILE_NAME, build_voxel_stella),
+        (ROOM_FILE_NAME, build_room),
+    ):
+        path = args.out / file_name
+        started = time.perf_counter()
+        builder(path)
+        print(describe(path, time.perf_counter() - started))
     return 0
 
 

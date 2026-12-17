@@ -19,6 +19,11 @@ FAR_SHADOW_STRENGTH = 0.5
 # Distancia en cm hasta la que se busca qué tapa la luz de lejos.
 FAR_SHADOW_REACH = 3.0
 
+# Caras de un cubito como (eje, signo de su normal): las seis o solo las que ve la
+# cámara de la esquina (+X, +Y, +Z).
+ALL_SIDES = frozenset({(0, 1), (0, -1), (1, 1), (1, -1), (2, 1), (2, -1)})
+CAMERA_SIDES = frozenset({(0, 1), (1, 1), (2, 1)})
+
 # Para cada eje, los otros dos en el orden en que su producto vectorial da el primero:
 # así las esquinas de cada cara quedan en sentido antihorario vistas desde afuera.
 _FACE_AXES = {0: (1, 2), 1: (2, 0), 2: (0, 1)}
@@ -69,7 +74,14 @@ def voxelize(distance, bounds, size):
     return VoxelGrid(filled, origin - size, size)
 
 
-def build_mesh(grid, model):
+def build_mesh(
+    grid,
+    model,
+    *,
+    sides=ALL_SIDES,
+    shadow_distance=None,
+    far_shadow_reach=FAR_SHADOW_REACH,
+):
     """Arma la malla de caras visibles con su color y la sombra de cada esquina.
 
     model debe tener distance(points) y color(points, spot_points).
@@ -77,10 +89,13 @@ def build_mesh(grid, model):
     filled = grid.filled
     voxels = np.argwhere(filled)
     floor_row = 1
+    shadow = model.distance if shadow_distance is None else shadow_distance
     positions, colors, triangles = [], [], []
     vertex_count = 0
     for axis in range(3):
         for sign in (1, -1):
+            if (axis, sign) not in sides:
+                continue
             normal = np.zeros(3, dtype=int)
             normal[axis] = sign
             open_face = ~_lookup(filled, voxels + normal)
@@ -92,13 +107,19 @@ def build_mesh(grid, model):
                 continue
             corners, corner_light = _face_corners(grid, face_voxels, axis, sign)
             face_color = _face_colors(grid, model, face_voxels, normal)
-            far_light = _far_light(model, corners, normal)
+            far_light = _far_light(shadow, corners, normal, far_shadow_reach)
             light = corner_light * (1.0 - FAR_SHADOW_STRENGTH * (1.0 - far_light))
             linear = sdf.srgb_to_linear(face_color)[:, None, :] * light[..., None]
             positions.append(corners.reshape(-1, 3))
             colors.append(linear.reshape(-1, 3))
             triangles.append(_split_faces(light, vertex_count))
             vertex_count += corners.shape[0] * 4
+    if not positions:
+        return Mesh(
+            np.empty((0, 3), dtype=np.float32),
+            np.empty((0, 3), dtype=np.float64),
+            np.empty((0, 3), dtype=np.int64),
+        )
     return Mesh(
         np.concatenate(positions).astype(np.float32),
         np.concatenate(colors),
@@ -153,13 +174,11 @@ def _face_colors(grid, model, face_voxels, normal):
     return model.color(on_skin, spot_points=centers)
 
 
-def _far_light(model, corners, normal):
+def _far_light(distance, corners, normal, reach):
     """Cuánta luz llega de lejos a cada esquina, mirando hacia afuera de su cara."""
     flat = corners.reshape(-1, 3).astype(np.float32)
     normals = np.broadcast_to(normal.astype(np.float32), flat.shape)
-    light = sdf.occlusion(
-        model.distance, flat + normals * 0.1, normals, reach=FAR_SHADOW_REACH
-    )
+    light = sdf.occlusion(distance, flat + normals * 0.1, normals, reach=reach)
     return light.reshape(corners.shape[:2])
 
 
