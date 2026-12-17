@@ -7,6 +7,8 @@ lo emite, la fecha y el enlace https, y se salta los archivos que empiezan con �
 como la plantilla.
 Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
 a la raíz del sitio: static/fonts/ queda en /fonts/.
+Además de la portada (index.html), escribe 404.html, que GitHub Pages muestra en
+cualquier dirección del sitio que no existe.
 """
 
 import shutil
@@ -143,6 +145,7 @@ def build_site(
     )
     profile = load_profile(content_dir)
     home_page = environment.get_template("index.html").render(profile=profile)
+    not_found_page = environment.get_template("404.html").render(profile=profile)
 
     # Se borra lo generado antes para que no se publique una página que ya no existe.
     if output_dir.exists():
@@ -152,6 +155,7 @@ def build_site(
     # que una página, queda la página.
     shutil.copytree(static_dir, output_dir, ignore=STATIC_IGNORED, dirs_exist_ok=True)
     (output_dir / "index.html").write_text(home_page, encoding="utf-8")
+    (output_dir / "404.html").write_text(not_found_page, encoding="utf-8")
 
 
 def main() -> int:

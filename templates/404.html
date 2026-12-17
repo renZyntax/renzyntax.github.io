@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <!-- Los buscadores no guardan la página de error. -->
+  <meta name="robots" content="noindex">
+  <title>Página no encontrada · {{ profile.name }}</title>
+  <!-- Todo lo propio empieza en «/»: esta página se muestra en cualquier dirección que no existe. -->
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <main class="band">
+    <div class="in narrow">
+      <article class="win" aria-labelledby="title">
+        <!-- La barra de las páginas, sin la X: la tecla azul ya lleva a la portada. -->
+        <div class="bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>cat · 404</span>
+          <span></span>
+        </div>
+        <div class="hero">
+          <div>
+            <h1 class="name" id="title">Esta página no existe</h1>
+            <p class="role">Puede que el enlace tenga un error o que la página haya cambiado de dirección.</p>
+            <!-- La salida principal es la portada; después, los mismos enlaces que ella. -->
+            <ul class="keys">
+              <li><a class="key main" href="/">Ir a la portada</a></li>
+              {%- for link in profile.links %}
+              <li><a class="key" href="{{ link.url }}">{{ link.label }}</a></li>
+              {%- endfor %}
+            </ul>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

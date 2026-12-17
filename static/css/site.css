@@ -98,6 +98,12 @@ a {
   margin-inline: auto;
 }
 
+/* Página 404: una ventana angosta y sin dibujo. Con 720 px, .hero no pasa a dos
+   columnas, porque eso empieza cuando la ventana mide 760 px. */
+.in.narrow {
+  max-width: 720px;
+}
+
 main {
   padding-top: clamp(16px, 4vw, 48px);
   padding-bottom: 64px;
