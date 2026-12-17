@@ -3,10 +3,11 @@ name = "Renzo Diaz"
 role = "Desarrollador backend junior · Python"
 location = "Lima, Perú"
 
-[[links]]
-label = "GitHub"
-url = "https://github.com/renZyntax"
-
+# Los enlaces salen como teclas, en este orden; el primero es la tecla azul.
 [[links]]
 label = "LinkedIn"
 url = "https://www.linkedin.com/in/renzoenriquediaz"
+
+[[links]]
+label = "GitHub"
+url = "https://github.com/renZyntax"

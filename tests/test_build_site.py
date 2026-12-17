@@ -2,8 +2,10 @@
 
 Comprueban que la portada se genera con los datos de content/profile.toml, que el
 sitio no se genera si queda un marcador [DATO: …], que static/ llega tal cual al
-sitio y que cada letra va con su licencia.
+sitio, que cada archivo propio que se pide existe y que cada letra va con su licencia.
 """
+
+import re
 
 import pytest
 
@@ -29,6 +31,11 @@ label = "LinkedIn"
 url = "https://www.linkedin.com/in/ejemplo"
 """
 
+# Rutas propias del sitio («/css/…», «/fonts/…»), en el HTML y en los url() del CSS.
+# No toma los enlaces a otros sitios, las anclas («#…») ni las rutas «//…».
+HTML_LOCAL_URL = re.compile(r'(?:href|src)="(/(?!/)[^"#?]*)')
+CSS_LOCAL_URL = re.compile(r'url\("?(/(?!/)[^")#?]*)')
+
 
 def make_content_dir(tmp_path, profile_text):
     """Crea un content/ de prueba con su profile.toml y devuelve su ruta."""
@@ -51,6 +58,18 @@ def test_build_writes_home_page(tmp_path):
     assert "Ciudad de prueba" in html
     assert 'href="https://github.com/ejemplo"' in html
     assert 'href="https://www.linkedin.com/in/ejemplo"' in html
+
+
+def test_first_link_is_main_key(tmp_path):
+    """El primer enlace de profile.toml sale como la tecla azul; los demás, no."""
+    content_dir = make_content_dir(tmp_path, TEST_PROFILE)
+    output_dir = tmp_path / "dist"
+
+    build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    html = (output_dir / "index.html").read_text(encoding="utf-8")
+    assert 'class="key main" href="https://github.com/ejemplo"' in html
+    assert 'class="key" href="https://www.linkedin.com/in/ejemplo"' in html
 
 
 def test_build_stops_on_placeholder(tmp_path):
@@ -110,6 +129,25 @@ def test_real_content_builds(tmp_path):
     assert static_files
     for path in static_files:
         assert (output_dir / path.relative_to(STATIC_DIR)).is_file()
+
+
+def test_local_files_exist(tmp_path):
+    """Cada archivo propio que piden las páginas y los estilos existe en el sitio."""
+    output_dir = tmp_path / "dist"
+    build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    local_urls = set()
+    for path in output_dir.rglob("*.html"):
+        local_urls.update(HTML_LOCAL_URL.findall(path.read_text(encoding="utf-8")))
+    for path in output_dir.rglob("*.css"):
+        local_urls.update(CSS_LOCAL_URL.findall(path.read_text(encoding="utf-8")))
+
+    assert local_urls
+    for url in sorted(local_urls):
+        target = output_dir / url.lstrip("/")
+        if url.endswith("/"):
+            target = target / "index.html"
+        assert target.is_file(), f"{url} no existe en el sitio"
 
 
 def test_each_font_has_its_license():

@@ -1,0 +1,333 @@
+/*
+ * Estilos del sitio, con la dirección «Dev ilustrado»: clara y sin versión oscura.
+ * Tinta sobre papel blanco y lámina gris, un solo azul de acción, y el amarillo, el
+ * verde, el rojo y el azul viven en el dibujo. Sale de la muestra «Sobre mí ilustrado».
+ */
+
+/* Las letras se sirven desde el mismo sitio; la licencia OFL va junto a cada una. */
+@font-face {
+  font-family: Figtree;
+  src: url("/fonts/figtree-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Gabarito;
+  src: url("/fonts/gabarito-latin.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --ink: #1f2328;
+  --muted: #59636e;
+  --sheet: #ecece7;
+  --accent: #2f6bea;
+  --blue: #4c82f7;
+  --blue-t: #dce6fe;
+  --green: #34b36b;
+  --yellow: #f7be2c;
+  --yellow-t: #fef0c9;
+  --red: #ee5b45;
+  --grid: #a9c3fa;
+  --wire: #8a929c;
+  --gray: #b4bac1;
+  --line: 2px solid var(--ink);
+  --lift: 3px 3px 0 var(--ink);
+  --f-product: Gabarito, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body: Figtree, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+  --f-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  background: var(--sheet);
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 17px/1.6 var(--f-body);
+  overflow-x: clip;
+}
+
+h1,
+p,
+ul {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Márgenes de la página; en el celular respetan la muesca de la pantalla. */
+.band {
+  padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+  padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+}
+
+.in {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+main {
+  padding-top: clamp(16px, 4vw, 48px);
+  padding-bottom: 64px;
+}
+
+/* La ventana: la barra de su kitty, ahora amarilla y con contorno de tinta. */
+.win {
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 16px;
+  container-type: inline-size;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 10px 0 16px;
+  background: var(--yellow);
+  border-bottom: var(--line);
+  border-radius: 14px 14px 0 0;
+  font: 600 15px/1.2 var(--f-code);
+}
+
+.dots {
+  display: flex;
+  gap: 7px;
+}
+
+.dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* Portada: el nombre y las teclas primero; el dibujo, aparte. */
+.hero {
+  display: grid;
+  gap: 32px 40px;
+  padding: clamp(20px, 5cqi, 56px);
+}
+
+.name {
+  font: 800 clamp(44px, 8cqi, 88px)/1 var(--f-product);
+  letter-spacing: -0.02em;
+}
+
+.role {
+  margin-top: 14px;
+  font: 600 clamp(19px, 2.4cqi, 22px)/1.35 var(--f-body);
+}
+
+.place {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* Los enlaces, como teclas que se hunden al pulsarlas. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 22px;
+  border: var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 17px/1 var(--f-body);
+  text-decoration: none;
+  box-shadow: var(--lift);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.key:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.key:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.key.main {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.art svg {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+}
+
+@container (min-width: 760px) {
+  .hero {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .art svg {
+    max-width: none;
+  }
+}
+
+/* El dibujo: piezas de interfaz con trazo de tinta parejo y rellenos planos. */
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.k {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.w {
+  fill: var(--paper);
+}
+
+.ink {
+  fill: var(--ink);
+}
+
+.G {
+  fill: var(--green);
+}
+
+.Y {
+  fill: var(--yellow);
+}
+
+.R {
+  fill: var(--red);
+}
+
+.Bt {
+  fill: var(--blue-t);
+}
+
+.Yt {
+  fill: var(--yellow-t);
+}
+
+.N {
+  fill: var(--n, var(--green));
+}
+
+.C {
+  fill: var(--c, var(--blue));
+}
+
+.ln {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.lb {
+  stroke: var(--blue);
+}
+
+.lg {
+  stroke: var(--green);
+}
+
+.lr {
+  stroke: var(--red);
+}
+
+.lc {
+  stroke: var(--grid);
+}
+
+.lgr {
+  stroke: var(--gray);
+}
+
+.lk {
+  stroke: var(--ink);
+}
+
+.dash {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 3;
+  stroke-dasharray: 0 8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chev {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plus {
+  fill: none;
+  stroke: var(--c, var(--green));
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
