@@ -68,7 +68,18 @@ const CONTENT_TYPES = {
   ".pdf": "application/pdf",
   ".ico": "image/x-icon",
 };
-const GZIP_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs", ".json", ".svg", ".txt"]);
+// Lo que GitHub Pages sirve comprimido con gzip. También los .glb (model/gltf-binary):
+// se comprobó con curl el 2026-12-17 en threejs.org, que se publica con GitHub Pages.
+const GZIP_EXTENSIONS = new Set([
+  ".html",
+  ".css",
+  ".js",
+  ".mjs",
+  ".json",
+  ".svg",
+  ".txt",
+  ".glb",
+]);
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
