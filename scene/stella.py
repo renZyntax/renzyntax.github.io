@@ -7,8 +7,6 @@ medidas y los colores salen de fotos suyas, que no están en el repo.
 Se arma con piezas unidas en suave: elipsoides para la cadera, el pecho y la cara;
 cápsulas que se afinan para el torso, el cuello, las patas y la cola, y orejas hechas a
 medida. Lo que va a pares se arma una vez, del lado de +X, y se refleja.
-
-Este módulo también corre dentro de Blender (ver scene/blender_smooth.py).
 """
 
 from dataclasses import dataclass
@@ -86,8 +84,8 @@ LID_EDGE = EYE_HALF_HEIGHT * (1 - 2 * LID_COVER)
 # arriba queda bajo el párpado.
 PUPIL_WIDTH = 1.0
 PUPIL_HEIGHT = 1.45
-# Los cubitos siguen con la rendija de antes, un poco más alta que la abertura del
-# ojo: él pidió el óvalo para la lisa.
+# Los cubitos llevan una rendija, un poco más alta que la abertura del ojo: él pidió el
+# óvalo para la muestra lisa, que se descartó (2026-12-16).
 SLIT_HEIGHT = 2 * EYE_HALF_HEIGHT * 1.1
 
 # Orejas: abiertas unos 23° hacia afuera y curvas por todos lados, como en sus fotos:
@@ -106,8 +104,8 @@ EAR_BULGE = 0.3 * EAR_SCALE
 EAR_CUP = 0.24 / EAR_SCALE
 EAR_BEND_START = 2.4 * EAR_SCALE
 EAR_TIP_BEND = 0.14 / EAR_SCALE
-# Radio del canto redondeado de la oreja: con el canto en ángulo recto, la malla lisa
-# queda dentada en el borde.
+# Radio del canto redondeado de la oreja. Se redondeó por la muestra lisa, que salía
+# con el borde dentado; en cubitos solo cambia el color de algunas caras del borde.
 EAR_RIM_RADIUS = 0.2
 
 # Cola: sale de atrás, baja al suelo y rodea la pata trasera izquierda (-X).
@@ -124,22 +122,12 @@ BOUNDS = ((-9.0, -0.5, -11.5), (9.0, 31.0, 11.0))
 
 
 @dataclass(frozen=True)
-class Eye:
-    """Dónde va un ojo: centro, radio y ejes (u afuera, v arriba, w al frente)."""
-
-    center: np.ndarray
-    radius: float
-    turn: np.ndarray
-
-
-@dataclass(frozen=True)
 class Stella:
     """Stella sentada. Los parámetros ajustan lo fino a cada estilo.
 
     ear_thickness: grosor de las orejas; en cubitos, dos cubitos, para que la lámina
         curva no quede con huecos.
     pupil_width, pupil_height: ancho y alto de la pupila, de punta a punta.
-    has_eyeballs: False deja el hueco del ojo vacío, para poner un ojo aparte.
     has_amber: False quita el toque ámbar junto a la pupila, que en cubitos pinta de
         amarillo el ojo entero.
     """
@@ -147,7 +135,6 @@ class Stella:
     ear_thickness: float = 0.4
     pupil_width: float = PUPIL_WIDTH
     pupil_height: float = PUPIL_HEIGHT
-    has_eyeballs: bool = True
     has_amber: bool = True
 
     def distance(self, points):
@@ -182,15 +169,6 @@ class Stella:
             if np.any(chosen):
                 colors[chosen] = paint(points[chosen], spot_points[chosen])
         return colors
-
-    def eyes(self):
-        """Los dos ojos, para poner encima ojos de verdad en la muestra lisa."""
-        right_center = np.array(EYE_CENTER)
-        left_center = right_center * np.array([-1.0, 1.0, 1.0])
-        return [
-            Eye(right_center, EYE_RADIUS, EYE_TURN),
-            Eye(left_center, EYE_RADIUS, sdf.rotation(y_degrees=-EYE_YAW_DEGREES)),
-        ]
 
     def _evaluate(self, points, track_material):
         shape = _Shape(track_material)
@@ -235,8 +213,7 @@ class Stella:
         eye_local = sdf.to_local(mirrored, EYE_CENTER, EYE_TURN)
         opening = _eye_opening(eye_local)
         shape.cut(np.maximum(opening, -eye_local[..., 2]), 0.12)
-        if self.has_eyeballs:
-            shape.add(sdf.sphere(eye_local, (0.0, 0.0, 0.0), EYE_RADIUS), EYE, 0.0)
+        shape.add(sdf.sphere(eye_local, (0.0, 0.0, 0.0), EYE_RADIUS), EYE, 0.0)
         lid = np.maximum(
             sdf.sphere(eye_local, (0.0, 0.0, 0.0), EYE_RADIUS + LID_THICKNESS),
             _lid_edge(eye_local) - eye_local[..., 1],
@@ -267,11 +244,8 @@ class Stella:
         facing_front = sdf.smoothstep(-0.05, 0.05, side)
         return sdf.mix_colors(outer, inner, facing_front)
 
-    def iris_color(self, points):
-        """Color sRGB del ojo en cada punto, sin la pupila.
-
-        La muestra lisa pinta así sus ojos, que van aparte, con la pupila encima.
-        """
+    def _iris_color(self, points):
+        """Color sRGB del ojo en cada punto, sin la pupila."""
         local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
         u, v = local[..., 0], local[..., 1]
         radius = np.sqrt(u * u + v * v) / EYE_HALF_WIDTH
@@ -289,7 +263,7 @@ class Stella:
             * np.sqrt(np.clip(1.0 - (v / (self.pupil_height / 2)) ** 2, 0.0, 1.0))
         )
         in_pupil = sdf.smoothstep(pupil_half + 0.03, pupil_half - 0.03, np.abs(u))
-        return sdf.mix_colors(self.iris_color(points), PUPIL_COLOR, in_pupil)
+        return sdf.mix_colors(self._iris_color(points), PUPIL_COLOR, in_pupil)
 
 
 class _Shape:

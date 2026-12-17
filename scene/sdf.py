@@ -1,15 +1,12 @@
 """Piezas para armar figuras con funciones de distancia con signo.
 
 Una función de distancia con signo dice, para cada punto, a qué distancia está de la
-piel de una figura: negativa adentro, cero en la piel y positiva afuera. Con una sola
-función salen las dos muestras: la de cubitos y la lisa.
+piel de una figura: negativa adentro, cero en la piel y positiva afuera. De ella
+salen los cubitos.
 
 Las funciones reciben puntos como arreglos de numpy de forma (..., 3) y devuelven
 arreglos de forma (...). Las medidas van en centímetros. Las fórmulas de las piezas son
 las de Inigo Quilez (https://iquilezles.org/articles/distfunctions/).
-
-Este módulo también corre dentro de Blender, que trae su propio Python: no uses nada
-que no esté en Python 3.13 ni en numpy 2.3.
 """
 
 import numpy as np
@@ -244,14 +241,6 @@ def srgb_to_linear(color):
     """Convierte colores sRGB (los de un #rrggbb, de 0 a 1) a luz lineal."""
     color = np.asarray(color, dtype=np.float64)
     return np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4)
-
-
-def linear_to_srgb(color):
-    """Convierte luz lineal (de 0 a 1) a sRGB: lo contrario de srgb_to_linear."""
-    color = np.clip(np.asarray(color, dtype=np.float64), 0.0, 1.0)
-    return np.where(
-        color <= 0.0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - 0.055
-    )
 
 
 def hex_color(code):
