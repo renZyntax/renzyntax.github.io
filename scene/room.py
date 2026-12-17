@@ -83,6 +83,23 @@ CAT_BED_BASE_COLOR = sdf.hex_color("#9c9287")
 CAT_BED_RIM_COLOR = sdf.hex_color("#aaa094")
 CAT_BED_CUSHION_COLOR = sdf.hex_color("#dcd3c6")
 
+# Los seis cubos de Habilidades, (x0, x1, y0, y1) en cm, de izquierda a derecha y de
+# arriba abajo. Con cubitos de 2 cm, sus bordes en x caen en números pares.
+SKILL_CUBES = (
+    (226, 238, 96, 108),
+    (244, 256, 96, 108),
+    (262, 274, 96, 108),
+    (230, 242, 48, 60),
+    (258, 270, 48, 60),
+    (244, 256, 4, 16),
+)
+# Dónde empiezan y terminan los cubos en z: el logo va en la cara de adelante, la de 22.
+SKILL_CUBE_Z = (10, 22)
+# El logo de cada cubo, en el orden de SKILL_CUBES. Su PNG está en scene/logos/.
+# PostgreSQL y GitHub llevan su nombre escrito y no su logo: sus condiciones de marca
+# no permiten el logo aquí (decidido el 2026-12-17).
+SKILL_LOGOS = ("python", "django", "postgresql", "git", "github", "javascript")
+
 
 def _stella_room_box() -> tuple[pieces.Point3, pieces.Point3]:
     """Caja que contiene a Stella en coordenadas del cuarto (cm)."""
@@ -262,17 +279,13 @@ def _build_chair() -> pieces.Piece:
 
 
 def _build_skill_cubes() -> pieces.Piece:
-    cubes = (
-        (227, 239, 96, 108),
-        (245, 257, 96, 108),
-        (263, 275, 96, 108),
-        (231, 243, 48, 60),
-        (259, 271, 48, 60),
-        (245, 257, 4, 16),
-    )
     parts = tuple(
-        pieces.box_part((x0, y0, 10), (x1, y1, 22), SKILL_CUBE_COLOR)
-        for x0, x1, y0, y1 in cubes
+        pieces.box_part(
+            (x0, y0, SKILL_CUBE_Z[0]),
+            (x1, y1, SKILL_CUBE_Z[1]),
+            SKILL_CUBE_COLOR,
+        )
+        for x0, x1, y0, y1 in SKILL_CUBES
     )
     return pieces.Piece("skill_cubes", parts, voxel_size=2)
 

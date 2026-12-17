@@ -37,4 +37,14 @@ tienen todos los derechos reservados y no se pueden reutilizar. Las letras de
 licencia SIL Open Font License 1.1, que va junto a cada una. Three.js 0.187.0, en
 `static/vendor/three/`, se copió de npm sin cambios, es de sus autores (three.js
 authors) y tiene la licencia MIT, que va junto a él en `static/vendor/three/LICENSE`.
+
+Los logos y nombres de los cubos del estante, en `scene/logos/` y dentro de
+`static/models/cuarto.glb`, son de sus dueños, que no patrocinan ni avalan este sitio.
+Python es marca de la Python Software Foundation; Django, de la Django Software
+Foundation; PostgreSQL, de la PostgreSQL Community Association of Canada; Git, de
+Software Freedom Conservancy, y GitHub, de GitHub, Inc. Los cubos de PostgreSQL y
+GitHub solo llevan su nombre, escrito con Gabarito. El logo de Git es de Jason Long y
+tiene la licencia Creative Commons Attribution 3.0 Unported; el de JavaScript es de
+Christopher Williams y tiene la licencia MIT, cuyo aviso va al final de LICENSE.
+
 El detalle está en [LICENSE](LICENSE).

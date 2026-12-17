@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 
-from scene import avatar, gltf, pieces, room, stella, voxels
+from scene import avatar, gltf, pieces, room, skill_logos, stella, voxels
 
 # Con cubitos de 0.8 cm las orejas pierden su curva; con 0.6 cm se nota.
 VOXEL_SIZE_CM = 0.6
@@ -68,7 +68,14 @@ def build_room_nodes() -> list[gltf.SceneNode]:
             shadow_distance=shadow,
             far_shadow_reach=room.ROOM_SHADOW_REACH,
         )
-        nodes.append(gltf.SceneNode(piece.name, mesh, translation=piece.origin))
+        decals = (
+            skill_logos.build_logo_decals(piece.origin)
+            if piece.name == "skill_cubes"
+            else ()
+        )
+        nodes.append(
+            gltf.SceneNode(piece.name, mesh, translation=piece.origin, decals=decals)
+        )
     model = make_voxel_stella()
     grid = voxels.voxelize(model.distance, stella.BOUNDS, VOXEL_SIZE_CM)
     nodes.append(

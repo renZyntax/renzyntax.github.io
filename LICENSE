@@ -2,6 +2,24 @@ The 3D room, the avatar and Stella the cat are all rights reserved. This covers 
 scene/ folder, the models in static/models/ and every image of the room, the avatar or
 Stella. You can't reuse them on your website.
 
+The logos and names on the shelf cubes, in scene/logos/ and inside
+static/models/cuarto.glb, are not covered by the paragraph above. They belong to their
+owners, who don't sponsor or endorse this site:
+
+- Python: "Python" and the Python logos are trademarks or registered trademarks of the
+  Python Software Foundation.
+- Django: Django is a registered trademark of the Django Software Foundation.
+- PostgreSQL: the cube shows only the name, written in Gabarito. PostgreSQL is a
+  trademark or registered trademark of the PostgreSQL Community Association of Canada.
+- Git: the Git logo is by Jason Long, converted to PNG, and is under the Creative
+  Commons Attribution 3.0 Unported License
+  (https://creativecommons.org/licenses/by/3.0/). Git and the Git logo are trademarks
+  or registered trademarks of Software Freedom Conservancy, Inc.
+- GitHub: the cube shows only the name, written in Gabarito. GitHub is a trademark of
+  GitHub, Inc.
+- JavaScript: the logo is by Christopher Williams and is under the MIT License. Its
+  notice is at the end of this file.
+
 The texts and data in content/ and the CV in static/cv/ are all rights reserved too.
 
 The fonts in static/fonts/ (Figtree, Gabarito and JetBrains Mono) belong to their
@@ -34,3 +52,28 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+------
+The JavaScript logo, in scene/logos/javascript.png and inside static/models/cuarto.glb,
+is under the following license:
+------
+The MIT License (MIT)
+
+Copyright (c) 2011 Christopher Williams <chris@iterativedesigns.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
