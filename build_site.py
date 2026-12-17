@@ -1,7 +1,9 @@
-"""Genera el sitio estático en dist/ a partir de content/ y templates/.
+"""Genera el sitio estático en dist/ a partir de content/, templates/ y static/.
 
 Antes de escribir nada, revisa que no quede ningún dato por completar: si encuentra
 un marcador [DATO: …], se detiene y dice en qué archivo y en qué línea está.
+Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
+a la raíz del sitio: static/fonts/ queda en /fonts/.
 """
 
 import shutil
@@ -14,10 +16,13 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 ROOT_DIR = Path(__file__).resolve().parent
 CONTENT_DIR = ROOT_DIR / "content"
 TEMPLATES_DIR = ROOT_DIR / "templates"
+STATIC_DIR = ROOT_DIR / "static"
 OUTPUT_DIR = ROOT_DIR / "dist"
 
 PLACEHOLDER_MARK = "[DATO:"
 TEXT_SUFFIXES = {".html", ".md", ".toml"}
+# Lo que macOS deja en las carpetas y no debe publicarse.
+STATIC_IGNORED = shutil.ignore_patterns(".DS_Store")
 
 
 class MissingDataError(Exception):
@@ -45,8 +50,10 @@ def load_profile(content_dir: Path) -> dict:
         return tomllib.load(profile_file)
 
 
-def build_site(content_dir: Path, templates_dir: Path, output_dir: Path) -> None:
-    """Revisa el contenido, arma las páginas y las escribe en output_dir."""
+def build_site(
+    content_dir: Path, templates_dir: Path, static_dir: Path, output_dir: Path
+) -> None:
+    """Revisa el contenido, arma las páginas y las escribe en output_dir con static/."""
     placeholders = find_placeholders([content_dir, templates_dir])
     if placeholders:
         raise MissingDataError(
@@ -69,13 +76,16 @@ def build_site(content_dir: Path, templates_dir: Path, output_dir: Path) -> None
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True)
+    # Primero static/ y después las páginas: si un archivo de static/ se llamara igual
+    # que una página, queda la página.
+    shutil.copytree(static_dir, output_dir, ignore=STATIC_IGNORED, dirs_exist_ok=True)
     (output_dir / "index.html").write_text(home_page, encoding="utf-8")
 
 
 def main() -> int:
     """Genera el sitio; devuelve 1 si falta algún dato."""
     try:
-        build_site(CONTENT_DIR, TEMPLATES_DIR, OUTPUT_DIR)
+        build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, OUTPUT_DIR)
     except MissingDataError as error:
         print(error, file=sys.stderr)
         return 1

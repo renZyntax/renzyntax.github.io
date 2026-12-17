@@ -1,12 +1,19 @@
 """Pruebas de build_site.py.
 
-Comprueban que la portada se genera con los datos de content/profile.toml y que el
-sitio no se genera si queda un marcador [DATO: …].
+Comprueban que la portada se genera con los datos de content/profile.toml, que el
+sitio no se genera si queda un marcador [DATO: …], que static/ llega tal cual al
+sitio y que cada letra va con su licencia.
 """
 
 import pytest
 
-from build_site import CONTENT_DIR, TEMPLATES_DIR, MissingDataError, build_site
+from build_site import (
+    CONTENT_DIR,
+    STATIC_DIR,
+    TEMPLATES_DIR,
+    MissingDataError,
+    build_site,
+)
 
 TEST_PROFILE = """\
 name = "Nombre de prueba"
@@ -36,7 +43,7 @@ def test_build_writes_home_page(tmp_path):
     content_dir = make_content_dir(tmp_path, TEST_PROFILE)
     output_dir = tmp_path / "dist"
 
-    build_site(content_dir, TEMPLATES_DIR, output_dir)
+    build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     html = (output_dir / "index.html").read_text(encoding="utf-8")
     assert "Nombre de prueba" in html
@@ -53,7 +60,7 @@ def test_build_stops_on_placeholder(tmp_path):
     output_dir = tmp_path / "dist"
 
     with pytest.raises(MissingDataError, match=r"content/profile\.toml:3"):
-        build_site(content_dir, TEMPLATES_DIR, output_dir)
+        build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     assert not output_dir.exists()
 
@@ -64,17 +71,58 @@ def test_build_escapes_html(tmp_path):
     content_dir = make_content_dir(tmp_path, profile_text)
     output_dir = tmp_path / "dist"
 
-    build_site(content_dir, TEMPLATES_DIR, output_dir)
+    build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     html = (output_dir / "index.html").read_text(encoding="utf-8")
     assert "<script>" not in html
     assert "&lt;script&gt;" in html
 
 
-def test_real_content_builds(tmp_path):
-    """El contenido real del repo se genera sin datos pendientes."""
+def test_build_copies_static_files(tmp_path):
+    """static/ llega tal cual a la raíz del sitio, sin los .DS_Store de macOS."""
+    content_dir = make_content_dir(tmp_path, TEST_PROFILE)
+    static_dir = tmp_path / "static"
+    (static_dir / "fonts").mkdir(parents=True)
+    (static_dir / "fonts" / "letra-latin.woff2").write_bytes(b"letra de prueba")
+    (static_dir / "fonts" / ".DS_Store").write_bytes(b"de macOS")
     output_dir = tmp_path / "dist"
 
-    build_site(CONTENT_DIR, TEMPLATES_DIR, output_dir)
+    build_site(content_dir, TEMPLATES_DIR, static_dir, output_dir)
+
+    copied_font = output_dir / "fonts" / "letra-latin.woff2"
+    assert copied_font.read_bytes() == b"letra de prueba"
+    assert not (output_dir / "fonts" / ".DS_Store").exists()
+    assert (output_dir / "index.html").is_file()
+
+
+def test_real_content_builds(tmp_path):
+    """El contenido real se genera sin datos pendientes y con todo static/."""
+    output_dir = tmp_path / "dist"
+
+    build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     assert (output_dir / "index.html").is_file()
+    static_files = [
+        path
+        for path in STATIC_DIR.rglob("*")
+        if path.is_file() and path.name != ".DS_Store"
+    ]
+    assert static_files
+    for path in static_files:
+        assert (output_dir / path.relative_to(STATIC_DIR)).is_file()
+
+
+def test_each_font_has_its_license():
+    """Cada letra de static/fonts/ va con su licencia OFL, como ella pide."""
+    fonts_dir = STATIC_DIR / "fonts"
+    licensed_families = [
+        path.name.removesuffix("-ofl.txt") for path in fonts_dir.glob("*-ofl.txt")
+    ]
+    font_paths = sorted(fonts_dir.glob("*.woff2"))
+
+    assert font_paths
+    for font_path in font_paths:
+        has_license = any(
+            font_path.name.startswith(f"{family}-") for family in licensed_families
+        )
+        assert has_license, f"{font_path.name} no tiene su archivo -ofl.txt"

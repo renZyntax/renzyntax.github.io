@@ -4,6 +4,10 @@ Stella. You can't reuse them on your website.
 
 The texts and data in content/ and the CV in static/cv/ are all rights reserved too.
 
+The fonts in static/fonts/ (Figtree, Gabarito and JetBrains Mono) belong to their
+authors and are under the SIL Open Font License 1.1. Each font has its license next to
+it, in the file that ends in -ofl.txt.
+
 Everything else in this repository, the source code, is under the following license:
 ------
 MIT License
