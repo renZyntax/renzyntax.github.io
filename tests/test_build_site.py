@@ -2,10 +2,12 @@
 
 Comprueban que la portada se genera con los datos de content/profile.toml, que el
 sitio no se genera si queda un marcador [DATO: …], que static/ llega tal cual al
-sitio, que cada archivo propio que se pide existe y que cada letra va con su licencia.
+sitio, que cada archivo propio que se pide existe, que la portada lleva su ícono de
+pestaña y que cada letra va con su licencia.
 """
 
 import re
+from xml.etree import ElementTree
 
 import pytest
 
@@ -148,6 +150,23 @@ def test_local_files_exist(tmp_path):
         if url.endswith("/"):
             target = target / "index.html"
         assert target.is_file(), f"{url} no existe en el sitio"
+
+
+def test_home_page_has_tab_icon(tmp_path):
+    """La portada pide su ícono de pestaña: la ventana de su kitty, en SVG."""
+    output_dir = tmp_path / "dist"
+    build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    html = (output_dir / "index.html").read_text(encoding="utf-8")
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in html
+    icon_path = output_dir / "favicon.svg"
+    icon = ElementTree.parse(icon_path).getroot()
+    assert icon.tag == "{http://www.w3.org/2000/svg}svg"
+    assert icon.get("viewBox") == "0 0 32 32"
+    # El fondo y el cian de su kitty, y el amarillo de la barra del sitio.
+    icon_text = icon_path.read_text(encoding="utf-8")
+    for color in ("#011627", "#00ffff", "#f7be2c"):
+        assert color in icon_text, f"falta el color {color} en el ícono"
 
 
 def test_each_font_has_its_license():
