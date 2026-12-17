@@ -26,12 +26,12 @@ STELLA_TURN_DEGREES = 45.0
 STELLA_SCALE = 1.5
 STELLA_TURN = sdf.rotation(y_degrees=STELLA_TURN_DEGREES)
 
-# La lámpara (cm): la base va en la esquina de adelante a la derecha de la mesa. Su
-# pantalla sale de LAMP_HEAD y mira a LAMP_TARGET, en la mesa, delante del mouse. Si
-# mirara al centro de la mesa, quedaría de espaldas a la cámara: se vería como una bola.
-LAMP_ELBOW = (184.0, 114.0, 60.0)
-LAMP_HEAD = (168.0, 112.0, 54.0)
-LAMP_TARGET = (144.0, float(DESK_TOP), 66.0)
+# La lámpara (cm): la base va a la mitad del lado derecho de la mesa, delante de la
+# taza. Su pantalla sale de LAMP_HEAD y mira a LAMP_TARGET, en la mesa, entre el
+# teclado y el mouse: si mirara al borde de adelante, su luz caería al piso.
+LAMP_ELBOW = (184.0, 114.0, 36.0)
+LAMP_HEAD = (166.0, 110.0, 40.0)
+LAMP_TARGET = (140.0, float(DESK_TOP), 48.0)
 
 # Colores sRGB (de 0 a 1) de cada elemento del cuarto.
 FLOOR_TONES = np.array(
@@ -194,8 +194,9 @@ def _lamp_axis_point(distance: float) -> tuple[float, float, float]:
 
 
 def _build_lamp() -> pieces.Piece:
-    # Toda a la derecha del mouse (x > 147), para que su caja no cruce la de él. Detrás
-    # de la Mac, desde la cámara parecía que la lámpara salía de ella.
+    # Toda a la derecha del mouse (x > 147) y delante de la taza (z > 31), para que su
+    # caja no cruce las de ellos. Detrás de la Mac, desde la cámara parecía que la
+    # lámpara salía de ella.
     shade_outer = pieces.cone_part(
         _lamp_axis_point(0), _lamp_axis_point(9), 3, 6, LAMP_COLOR
     )
@@ -207,8 +208,8 @@ def _build_lamp() -> pieces.Piece:
         end_radius=5,
     )
     parts = (
-        pieces.cylinder_part((180, DESK_TOP, 64), 5, 2, LAMP_COLOR),
-        pieces.capsule_part((180, 78, 64), LAMP_ELBOW, 1.2, LAMP_COLOR),
+        pieces.cylinder_part((180, DESK_TOP, 38), 5, 2, LAMP_COLOR),
+        pieces.capsule_part((180, 78, 38), LAMP_ELBOW, 1.2, LAMP_COLOR),
         pieces.sphere_part(LAMP_ELBOW, 2, LAMP_COLOR),
         pieces.capsule_part(LAMP_ELBOW, LAMP_HEAD, 1.2, LAMP_COLOR),
         pieces.carve(shade_outer, shade_hole),

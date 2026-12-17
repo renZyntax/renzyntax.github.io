@@ -17,7 +17,7 @@ import {
   pointerOffset,
 } from "./room-view.js";
 
-const LAMP_TARGET = [1.44, 0.76, 0.66];
+const LAMP_TARGET = [1.4, 0.76, 0.48];
 
 const CAMERA_DISTANCE = 10;
 const APPROACH_RATE = 6;
@@ -241,10 +241,12 @@ async function initRoom() {
     const bulbCenter = new THREE.Box3()
       .setFromObject(lampBulb)
       .getCenter(new THREE.Vector3());
+    // Sin sombras, la luz atravesaría la mesa hasta el piso: se apaga a 60 cm
+    // del foco, que queda unos 23 cm sobre la mesa y 1 m sobre el piso.
     lampLight = new THREE.SpotLight(
       "#ffd9a0",
       0,
-      2.5,
+      0.6,
       THREE.MathUtils.degToRad(40),
       0.6,
       2,
