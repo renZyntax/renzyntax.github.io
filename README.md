@@ -4,9 +4,9 @@ Mi portafolio, publicado en https://renzyntax.github.io.
 
 `build_site.py` arma las páginas con Python, a partir de los datos de `content/` y las
 plantillas de `templates/`, y copia tal cual lo de `static/`, como las letras. En cada
-push a `main`, GitHub Actions corre `ruff` y `pytest`, genera el sitio y lo publica en
-GitHub Pages. Si algo falla, o si queda un dato marcado como `[DATO: …]`, no se publica
-y sigue la versión anterior.
+push a `main`, GitHub Actions corre `ruff`, `pytest` y las pruebas de JavaScript con
+Node, genera el sitio y lo publica en GitHub Pages. Si algo falla, o si queda un dato
+marcado como `[DATO: …]`, no se publica y sigue la versión anterior.
 
 ## Probarlo en tu equipo
 
@@ -23,10 +23,18 @@ python3.14 -m venv .venv
 
 Luego abre http://localhost:8000.
 
+Las pruebas de JavaScript usan Node 22, el mismo de GitHub Actions:
+
+```bash
+node --test "tests/*.test.mjs"
+```
+
 ## Licencia
 
 El código es MIT. El cuarto 3D, el avatar, Stella, los textos de `content/` y el CV
 tienen todos los derechos reservados y no se pueden reutilizar. Las letras de
 `static/fonts/` (Figtree, Gabarito y JetBrains Mono) son de sus autores y tienen la
-licencia SIL Open Font License 1.1, que va junto a cada una. El detalle está en
-[LICENSE](LICENSE).
+licencia SIL Open Font License 1.1, que va junto a cada una. Three.js 0.187.0, en
+`static/vendor/three/`, se copió de npm sin cambios, es de sus autores (three.js
+authors) y tiene la licencia MIT, que va junto a él en `static/vendor/three/LICENSE`.
+El detalle está en [LICENSE](LICENSE).

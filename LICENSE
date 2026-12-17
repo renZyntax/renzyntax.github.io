@@ -8,6 +8,9 @@ The fonts in static/fonts/ (Figtree, Gabarito and JetBrains Mono) belong to thei
 authors and are under the SIL Open Font License 1.1. Each font has its license next to
 it, in the file that ends in -ofl.txt.
 
+Three.js, in static/vendor/three/, belongs to the three.js authors and is under the
+MIT License. Its license is next to it, in static/vendor/three/LICENSE.
+
 Everything else in this repository, the source code, is under the following license:
 ------
 MIT License
