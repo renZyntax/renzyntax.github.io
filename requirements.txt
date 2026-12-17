@@ -1,4 +1,6 @@
 # Versiones fijas: en local y en GitHub Actions se instala exactamente lo mismo.
 Jinja2==3.1.6
+numpy==2.5.5
+pygltflib==1.16.5
 pytest==9.2.0
 ruff==0.17.7

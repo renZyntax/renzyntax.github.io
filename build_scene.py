@@ -21,17 +21,24 @@ VOXEL_SIZE_CM = 0.6
 VOXEL_FILE_NAME = "stella-voxels.glb"
 
 
-def build_voxel_stella(path: Path) -> None:
-    """Escribe en path la muestra en cubitos."""
-    # La oreja, de dos cubitos de grosor para que la lámina curva no quede con huecos;
-    # la pupila, una rendija de un cubito de ancho, y sin el ámbar, que pintaría el ojo
-    # de amarillo.
-    model = stella.Stella(
+def make_voxel_stella() -> stella.Stella:
+    """Devuelve a Stella con lo fino ajustado a los cubitos.
+
+    La oreja, de dos cubitos de grosor para que la lámina curva no quede con huecos;
+    la pupila, una rendija de un cubito de ancho, y sin el ámbar, que pintaría el ojo
+    de amarillo.
+    """
+    return stella.Stella(
         ear_thickness=2 * VOXEL_SIZE_CM,
         pupil_width=VOXEL_SIZE_CM,
         pupil_height=stella.SLIT_HEIGHT,
         has_amber=False,
     )
+
+
+def build_voxel_stella(path: Path) -> None:
+    """Escribe en path la muestra en cubitos."""
+    model = make_voxel_stella()
     grid = voxels.voxelize(model.distance, stella.BOUNDS, VOXEL_SIZE_CM)
     gltf.write_glb(path, voxels.build_mesh(grid, model))
 
