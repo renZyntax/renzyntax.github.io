@@ -1,0 +1,82 @@
+/*
+ * Estilos de /cuarto/: pantalla completa en dos filas, sin desplazamiento, con
+ * modo claro (de site.css) y modo noche (paleta de su kitty).
+ */
+
+[hidden] {
+  display: none !important;
+}
+
+html[data-theme="night"] {
+  color-scheme: dark;
+  --sheet: #011627;
+  --paper: #011627;
+  --ink: #d6deeb;
+  --muted: #8aa4bd;
+  --accent: #00ffff;
+}
+
+.room-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.room-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 14px;
+  padding-bottom: 10px;
+  padding-left: max(4vw, 16px, env(safe-area-inset-left, 0px));
+  padding-right: max(4vw, 16px, env(safe-area-inset-right, 0px));
+}
+
+.room-name {
+  font: 800 clamp(20px, 3vw, 26px)/1.1 var(--f-product);
+  letter-spacing: -0.02em;
+}
+
+.room-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.room-top .key {
+  min-height: 42px;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.room-stage {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#room {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.room-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Mientras se prueba, los buscadores no la guardan. -->
+  <meta name="robots" content="noindex">
+  <title>Mi cuarto · {{ profile.name }}</title>
+  <script>
+    (() => {
+      const valid = (value) => value === "night" || value === "light";
+      const fromQuery = new URLSearchParams(location.search).get("theme");
+      let theme = valid(fromQuery) ? fromQuery : null;
+      if (!theme) {
+        try {
+          const stored = localStorage.getItem("room-theme");
+          if (valid(stored)) theme = stored;
+        } catch {}
+      }
+      if (!theme) {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches
+          ? "night"
+          : "light";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <noscript><style>#room-status { display: none; }</style></noscript>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/room.css">
+  <script type="importmap">{"imports": {"three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/"}}</script>
+  <script type="module" src="/js/room.js"></script>
+</head>
+<body class="room-page">
+  <header class="room-top">
+    <h1 class="room-name">{{ profile.name }}</h1>
+    <div class="room-actions">
+      <a class="key" href="/">Portada</a>
+      <button class="key" id="theme-toggle" type="button" hidden>Fondo: noche</button>
+    </div>
+  </header>
+  <main class="room-stage">
+    <canvas id="room" role="img" aria-label="Mi cuarto en cubitos: estoy de espaldas, programando en mi Mac, y mi gata Stella está sentada en el piso."></canvas>
+    <p class="room-status" id="room-status" role="status">Cargando el cuarto…</p>
+    <noscript><p class="room-status">Para ver el cuarto en 3D, activa JavaScript.</p></noscript>
+  </main>
+</body>
+</html>

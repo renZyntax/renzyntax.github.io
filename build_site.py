@@ -8,7 +8,8 @@ como la plantilla.
 Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
 a la raíz del sitio: static/fonts/ queda en /fonts/.
 Además de la portada (index.html), escribe 404.html, que GitHub Pages muestra en
-cualquier dirección del sitio que no existe.
+cualquier dirección del sitio que no existe, y cuarto/index.html, la página del cuarto
+en 3D, que todavía no enlaza ninguna otra.
 """
 
 import shutil
@@ -146,6 +147,7 @@ def build_site(
     profile = load_profile(content_dir)
     home_page = environment.get_template("index.html").render(profile=profile)
     not_found_page = environment.get_template("404.html").render(profile=profile)
+    room_page = environment.get_template("cuarto.html").render(profile=profile)
 
     # Se borra lo generado antes para que no se publique una página que ya no existe.
     if output_dir.exists():
@@ -156,6 +158,9 @@ def build_site(
     shutil.copytree(static_dir, output_dir, ignore=STATIC_IGNORED, dirs_exist_ok=True)
     (output_dir / "index.html").write_text(home_page, encoding="utf-8")
     (output_dir / "404.html").write_text(not_found_page, encoding="utf-8")
+    room_dir = output_dir / "cuarto"
+    room_dir.mkdir(parents=True, exist_ok=True)
+    (room_dir / "index.html").write_text(room_page, encoding="utf-8")
 
 
 def main() -> int:
