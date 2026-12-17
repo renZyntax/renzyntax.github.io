@@ -75,6 +75,48 @@ def test_turned_box_distance():
     np.testing.assert_allclose(actual, expected, atol=1e-6)
 
 
+def test_turned_box_rounded_distance():
+    """turned_box y turned_box_part redondean los cantos sin cambiar el tamaño."""
+    center = (10.0, 20.0, 30.0)
+    size = (10.0, 6.0, 4.0)
+    turn = sdf.rotation(y_degrees=90.0)
+    points = np.array(
+        [
+            [10.0, 20.0, 30.0],
+            [12.0, 20.0, 30.0],
+            [10.0, 20.0, 35.0],
+            [12.0, 23.0, 35.0],
+            [15.0, 20.0, 30.0],
+        ]
+    )
+    expected = np.array([-2.0, 0.0, 0.0, math.sqrt(3.0) - 1.0, 3.0])
+    actual = sdf.turned_box(points, center, size, turn, radius=1.0)
+    np.testing.assert_allclose(actual, expected, atol=1e-6)
+    np.testing.assert_array_equal(
+        sdf.turned_box(points, center, size, turn, radius=0.0),
+        sdf.turned_box(points, center, size, turn),
+    )
+
+    color = sdf.hex_color("#27345c")
+    plain = pieces.turned_box_part(center, size, turn, color)
+    rounded = pieces.turned_box_part(center, size, turn, color, radius=1.0)
+    assert rounded.low == plain.low
+    assert rounded.high == plain.high
+    np.testing.assert_allclose(rounded.distance(points), expected, atol=1e-6)
+    np.testing.assert_array_equal(
+        plain.distance(points), sdf.turned_box(points, center, size, turn)
+    )
+
+    tilted = sdf.rotation(x_degrees=-15.0)
+    local_points = np.array([[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [5.0, 3.0, 2.0]])
+    world_points = np.asarray(center) + local_points @ tilted.T
+    expected_tilted = sdf.box(
+        local_points, (-5.0, -3.0, -2.0), (5.0, 3.0, 2.0), radius=1.0
+    )
+    actual_tilted = sdf.turned_box(world_points, center, size, tilted, radius=1.0)
+    np.testing.assert_allclose(actual_tilted, expected_tilted, atol=1e-6)
+
+
 def test_cylinder_exact_distance():
     """cylinder da la distancia exacta adentro, en la piel y afuera."""
     points = np.array(

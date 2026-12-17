@@ -1,7 +1,7 @@
 """Arma los modelos 3D a partir de scene/ y los escribe como archivos .glb.
 
-Arma a Stella y el cuarto completo en cubitos, con numpy y pygltflib: el estilo que él
-eligió en la Fase 4 (2026-12-16).
+Arma a Stella, el cuarto completo y el avatar en cubitos, con numpy y pygltflib: el
+estilo que él eligió en la Fase 4 (2026-12-16).
 
 Uso: .venv/bin/python build_scene.py --out CARPETA
 """
@@ -16,12 +16,13 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 
-from scene import gltf, room, stella, voxels
+from scene import avatar, gltf, pieces, room, stella, voxels
 
 # Con cubitos de 0.8 cm las orejas pierden su curva; con 0.6 cm se nota.
 VOXEL_SIZE_CM = 0.6
 VOXEL_FILE_NAME = "stella-voxels.glb"
 ROOM_FILE_NAME = "cuarto.glb"
+AVATAR_FILE_NAME = "avatar.glb"
 
 
 def make_voxel_stella() -> stella.Stella:
@@ -87,6 +88,38 @@ def build_room(path: Path) -> None:
     gltf.write_scene_glb(path, build_room_nodes())
 
 
+def _avatar_shadow_distance(
+    points: np.ndarray,
+    origin: tuple[float, float, float],
+    piece: pieces.Piece,
+) -> np.ndarray:
+    """Evalúa la distancia al cuarto y al avatar en coordenadas del avatar."""
+    room_points = points + np.asarray(origin, dtype=points.dtype)
+    return np.minimum(room.scene_distance(room_points), piece.distance(points))
+
+
+def build_avatar_nodes() -> list[gltf.SceneNode]:
+    """Arma el nodo del avatar sentado en cubitos."""
+    piece = avatar.build_avatar()
+    grid = voxels.voxelize(piece.distance, piece.bounds, piece.voxel_size)
+    shadow = functools.partial(
+        _avatar_shadow_distance, origin=piece.origin, piece=piece
+    )
+    mesh = voxels.build_mesh(
+        grid,
+        piece,
+        sides=piece.sides,
+        shadow_distance=shadow,
+        far_shadow_reach=room.ROOM_SHADOW_REACH,
+    )
+    return [gltf.SceneNode("avatar", mesh, translation=piece.origin)]
+
+
+def build_avatar(path: Path) -> None:
+    """Escribe en path el avatar en cubitos."""
+    gltf.write_scene_glb(path, build_avatar_nodes())
+
+
 def count_triangles(path: Path) -> int:
     """Cuenta los triángulos de un .glb, sumando los de todas sus piezas."""
     model = pygltflib.GLTF2().load(str(path))
@@ -109,9 +142,9 @@ def describe(path: Path, seconds: float) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Arma a Stella y el cuarto en cubitos y resume cómo salió cada archivo."""
+    """Arma a Stella, el cuarto y el avatar en cubitos y resume cada archivo."""
     parser = argparse.ArgumentParser(
-        description="Arma a Stella y el cuarto en cubitos."
+        description="Arma a Stella, el cuarto y el avatar en cubitos."
     )
     parser.add_argument(
         "--out",
@@ -124,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     for file_name, builder in (
         (VOXEL_FILE_NAME, build_voxel_stella),
         (ROOM_FILE_NAME, build_room),
+        (AVATAR_FILE_NAME, build_avatar),
     ):
         path = args.out / file_name
         started = time.perf_counter()

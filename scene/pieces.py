@@ -124,7 +124,7 @@ def box_part(low, high, color, radius=0.0) -> Part:
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def turned_box_part(center, size, turn, color) -> Part:
+def turned_box_part(center, size, turn, color, radius=0.0) -> Part:
     """Parte con forma de caja centrada en center y girada con turn."""
     center_point = _point(center)
     size_values = _point(size)
@@ -134,7 +134,7 @@ def turned_box_part(center, size, turn, color) -> Part:
     high_corner = _point(np.asarray(center_point) + extent)
 
     def distance(points):
-        return sdf.turned_box(points, center_point, size_values, turn_matrix)
+        return sdf.turned_box(points, center_point, size_values, turn_matrix, radius)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 

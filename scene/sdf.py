@@ -114,11 +114,14 @@ def box(points, low, high, radius=0.0):
     return outside + inside - radius
 
 
-def turned_box(points, center, size, turn):
-    """Distancia exacta a una caja centrada en center y girada con turn."""
+def turned_box(points, center, size, turn, radius=0.0):
+    """Distancia exacta a una caja centrada en center y girada con turn.
+
+    Si radius > 0, redondea los cantos como en box manteniendo su tamaño.
+    """
     local = to_local(points, center, turn)
     half = np.asarray(size, dtype=points.dtype) * 0.5
-    return box(local, -half, half)
+    return box(local, -half, half, radius)
 
 
 def cylinder(points, base, radius, height):
