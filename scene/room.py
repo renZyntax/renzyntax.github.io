@@ -179,19 +179,21 @@ def _build_desk() -> pieces.Piece:
 
 
 def _build_lamp() -> pieces.Piece:
-    shade_outer = pieces.cone_part((60, 119, 20), (60, 110, 20), 3, 7, LAMP_COLOR)
+    # En la esquina de adelante, a la izquierda de la Mac (x <= 46): detrás de ella,
+    # desde la cámara parecía que la lámpara salía de la Mac.
+    shade_outer = pieces.cone_part((40, 119, 52), (40, 110, 52), 3, 6, LAMP_COLOR)
     shade_hole = functools.partial(
         sdf.round_cone,
-        start=(60, 117, 20),
-        end=(60, 108, 20),
+        start=(40, 117, 52),
+        end=(40, 108, 52),
         start_radius=2,
-        end_radius=6,
+        end_radius=5,
     )
     parts = (
-        pieces.cylinder_part((50, DESK_TOP, 16), 7, 2, LAMP_COLOR),
-        pieces.capsule_part((50, 78, 16), (46, 108, 12), 1.2, LAMP_COLOR),
-        pieces.sphere_part((46, 108, 12), 2, LAMP_COLOR),
-        pieces.capsule_part((46, 108, 12), (60, 116, 20), 1.2, LAMP_COLOR),
+        pieces.cylinder_part((40, DESK_TOP, 64), 5, 2, LAMP_COLOR),
+        pieces.capsule_part((40, 78, 64), (38, 106, 66), 1.2, LAMP_COLOR),
+        pieces.sphere_part((38, 106, 66), 2, LAMP_COLOR),
+        pieces.capsule_part((38, 106, 66), (40, 116, 52), 1.2, LAMP_COLOR),
         pieces.carve(shade_outer, shade_hole),
     )
     return pieces.Piece("lamp", parts, voxel_size=1)
@@ -341,7 +343,7 @@ def build_pieces() -> list[pieces.Piece]:
     )
     lamp_bulb = pieces.Piece(
         "lamp_bulb",
-        (pieces.sphere_part((60, 104, 20), 2.5, LAMP_BULB_COLOR),),
+        (pieces.sphere_part((40, 105, 52), 2.5, LAMP_BULB_COLOR),),
         voxel_size=1,
     )
     monitor_panel = pieces.box_part((79, 88, 12), (141, 126, 18), MONITOR_PANEL_COLOR)
