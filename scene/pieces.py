@@ -109,22 +109,33 @@ class Piece:
         return colors
 
 
-def _point(coords) -> Point3:
+def _point(coords: sdf.Vector3) -> Point3:
     return float(coords[0]), float(coords[1]), float(coords[2])
 
 
-def box_part(low, high, color, radius=0.0) -> Part:
+def box_part(
+    low: sdf.Vector3,
+    high: sdf.Vector3,
+    color: Color,
+    radius: float = 0.0,
+) -> Part:
     """Parte con forma de caja alineada a los ejes, en cm del cuarto."""
     low_corner = _point(low)
     high_corner = _point(high)
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.box(points, low_corner, high_corner, radius)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def turned_box_part(center, size, turn, color, radius=0.0) -> Part:
+def turned_box_part(
+    center: sdf.Vector3,
+    size: sdf.Vector3,
+    turn: np.ndarray,
+    color: Color,
+    radius: float = 0.0,
+) -> Part:
     """Parte con forma de caja centrada en center y girada con turn."""
     center_point = _point(center)
     size_values = _point(size)
@@ -133,13 +144,18 @@ def turned_box_part(center, size, turn, color, radius=0.0) -> Part:
     low_corner = _point(np.asarray(center_point) - extent)
     high_corner = _point(np.asarray(center_point) + extent)
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.turned_box(points, center_point, size_values, turn_matrix, radius)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def cylinder_part(base, radius, height, color) -> Part:
+def cylinder_part(
+    base: sdf.Vector3,
+    radius: float,
+    height: float,
+    color: Color,
+) -> Part:
     """Parte con forma de cilindro vertical desde base hasta base[1] + height."""
     base_point = _point(base)
     low_corner = (base_point[0] - radius, base_point[1], base_point[2] - radius)
@@ -149,13 +165,19 @@ def cylinder_part(base, radius, height, color) -> Part:
         base_point[2] + radius,
     )
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.cylinder(points, base_point, radius, height)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def cone_part(start, end, start_radius, end_radius, color) -> Part:
+def cone_part(
+    start: sdf.Vector3,
+    end: sdf.Vector3,
+    start_radius: float,
+    end_radius: float,
+    color: Color,
+) -> Part:
     """Parte con forma de cápsula cónica (dos esferas unidas por un cono)."""
     start_point = _point(start)
     end_point = _point(end)
@@ -164,43 +186,54 @@ def cone_part(start, end, start_radius, end_radius, color) -> Part:
     low_corner = _point(np.minimum(start_arr - start_radius, end_arr - end_radius))
     high_corner = _point(np.maximum(start_arr + start_radius, end_arr + end_radius))
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.round_cone(points, start_point, end_point, start_radius, end_radius)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def capsule_part(start, end, radius, color) -> Part:
+def capsule_part(
+    start: sdf.Vector3,
+    end: sdf.Vector3,
+    radius: float,
+    color: Color,
+) -> Part:
     """Parte con forma de cápsula: dos esferas iguales unidas por un cilindro."""
     return cone_part(start, end, radius, radius, color)
 
 
-def sphere_part(center, radius, color) -> Part:
+def sphere_part(center: sdf.Vector3, radius: float, color: Color) -> Part:
     """Parte con forma de esfera."""
     center_point = _point(center)
     low_corner = _point(np.asarray(center_point) - radius)
     high_corner = _point(np.asarray(center_point) + radius)
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.sphere(points, center_point, radius)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def ellipsoid_part(center, radii, color) -> Part:
+def ellipsoid_part(center: sdf.Vector3, radii: sdf.Vector3, color: Color) -> Part:
     """Parte con forma de elipsoide alineado a los ejes."""
     center_point = _point(center)
     radii_values = _point(radii)
     low_corner = _point(np.asarray(center_point) - np.asarray(radii_values))
     high_corner = _point(np.asarray(center_point) + np.asarray(radii_values))
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.ellipsoid(points, center_point, radii_values)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
 
 
-def torus_part(center, major_radius, minor_radius, color, axis=1) -> Part:
+def torus_part(
+    center: sdf.Vector3,
+    major_radius: float,
+    minor_radius: float,
+    color: Color,
+    axis: int = 1,
+) -> Part:
     """Parte con forma de toro cuyo eje es axis (0 = X, 1 = Y, 2 = Z)."""
     if axis not in (0, 1, 2):
         raise ValueError(f"axis debe ser 0, 1 o 2, no {axis}")
@@ -210,7 +243,7 @@ def torus_part(center, major_radius, minor_radius, color, axis=1) -> Part:
     low_corner = _point(np.asarray(center_point) - extents)
     high_corner = _point(np.asarray(center_point) + extents)
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return sdf.torus(points, center_point, major_radius, minor_radius, axis)
 
     return Part(distance=distance, color=color, low=low_corner, high=high_corner)
@@ -220,7 +253,7 @@ def carve(part: Part, hole: Part | Callable[[np.ndarray], np.ndarray]) -> Part:
     """Devuelve la parte sin el hueco; conserva la caja y el color de la parte."""
     hole_distance = hole.distance if isinstance(hole, Part) else hole
 
-    def distance(points):
+    def distance(points: np.ndarray) -> np.ndarray:
         return np.maximum(part.distance(points), -hole_distance(points))
 
     return Part(distance=distance, color=part.color, low=part.low, high=part.high)

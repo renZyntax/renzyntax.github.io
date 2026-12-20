@@ -19,10 +19,13 @@ import sys
 import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
-from typing import NewType
+from typing import TYPE_CHECKING, Any, NewType
 from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 ROOT_DIR = Path(__file__).resolve().parent
 CONTENT_DIR = ROOT_DIR / "content"
@@ -73,7 +76,10 @@ def find_placeholders(directories: list[Path]) -> list[str]:
     return findings
 
 
-def find_field_problems(model: type, data: dict[str, object]) -> list[str]:
+def find_field_problems[T: DataclassInstance](
+    model: type[T],
+    data: dict[str, object],
+) -> list[str]:
     """Devuelve un problema por cada campo de model que falta o está mal en data."""
     model_fields = fields(model)
     for model_field in model_fields:
@@ -112,7 +118,7 @@ def find_field_problems(model: type, data: dict[str, object]) -> list[str]:
     return problems
 
 
-def read_collection[T](
+def read_collection[T: DataclassInstance](
     content_dir: Path,
     folder: str,
     model: type[T],
@@ -153,7 +159,7 @@ def find_certificate_problems(content_dir: Path) -> list[str]:
     return problems
 
 
-def load_profile(content_dir: Path) -> dict:
+def load_profile(content_dir: Path) -> dict[str, Any]:
     """Lee los datos de la portada desde content/profile.toml."""
     with (content_dir / "profile.toml").open("rb") as profile_file:
         return tomllib.load(profile_file)

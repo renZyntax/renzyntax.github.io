@@ -137,15 +137,21 @@ class Stella:
     pupil_height: float = PUPIL_HEIGHT
     has_amber: bool = True
 
-    def distance(self, points):
+    def distance(self, points: np.ndarray) -> np.ndarray:
         """Distancia de cada punto a la piel: negativa adentro."""
         return self._evaluate(points, track_material=False)[0]
 
-    def material(self, points):
+    def material(self, points: np.ndarray) -> np.ndarray:
         """Qué parte de la piel queda más cerca de cada punto (SKIN, HEAD, …)."""
-        return self._evaluate(points, track_material=True)[1]
+        material = self._evaluate(points, track_material=True)[1]
+        assert material is not None
+        return material
 
-    def color(self, points, spot_points=None):
+    def color(
+        self,
+        points: np.ndarray,
+        spot_points: np.ndarray | None = None,
+    ) -> np.ndarray:
         """Color sRGB (de 0 a 1) de la piel en cada punto.
 
         spot_points, si se da, decide dónde caen las manchas claras: en cubitos se usa
@@ -170,7 +176,11 @@ class Stella:
                 colors[chosen] = paint(points[chosen], spot_points[chosen])
         return colors
 
-    def _evaluate(self, points, track_material):
+    def _evaluate(
+        self,
+        points: np.ndarray,
+        track_material: bool,
+    ) -> tuple[np.ndarray, np.ndarray | None]:
         shape = _Shape(track_material)
         mirrored = sdf.mirror_x(points)
 
@@ -197,9 +207,15 @@ class Stella:
         _add_tail(shape, points)
 
         # El suelo corta lo que queda debajo: así se apoya plana, no en un punto.
+        assert shape.distance is not None
         return np.maximum(shape.distance, -points[..., 1]), shape.material
 
-    def _add_head(self, shape, points, mirrored):
+    def _add_head(
+        self,
+        shape: _Shape,
+        points: np.ndarray,
+        mirrored: np.ndarray,
+    ) -> None:
         shape.add(sdf.ellipsoid(points, *SKULL), HEAD, 1.0)
         shape.add(sdf.ellipsoid(mirrored, *CHEEK), HEAD, 0.7)
         shape.add(sdf.ellipsoid(mirrored, *BROW), HEAD, 0.5)
@@ -220,7 +236,7 @@ class Stella:
         )
         shape.add(np.maximum(lid, _lemon(eye_local) - 0.25), LID, 0.06)
 
-    def _ear(self, mirrored):
+    def _ear(self, mirrored: np.ndarray) -> np.ndarray:
         local = sdf.to_local(mirrored, EAR_BASE, EAR_TURN)
         outline, side = _ear_outline_and_side(local)
         shell = np.abs(side) - self.ear_thickness / 2
@@ -230,7 +246,7 @@ class Stella:
         below_base = -(local[..., 1] + 0.8)
         return np.maximum(sheet, below_base)
 
-    def _ear_color(self, points, spot_points):
+    def _ear_color(self, points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
         local = sdf.to_local(sdf.mirror_x(points), EAR_BASE, EAR_TURN)
         outline, side = _ear_outline_and_side(local)
         height = local[..., 1]
@@ -244,7 +260,7 @@ class Stella:
         facing_front = sdf.smoothstep(-0.05, 0.05, side)
         return sdf.mix_colors(outer, inner, facing_front)
 
-    def _iris_color(self, points):
+    def _iris_color(self, points: np.ndarray) -> np.ndarray:
         """Color sRGB del ojo en cada punto, sin la pupila."""
         local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
         u, v = local[..., 0], local[..., 1]
@@ -253,7 +269,7 @@ class Stella:
         color = sdf.mix_colors(IRIS_COLOR, IRIS_AMBER_COLOR, amber)
         return sdf.mix_colors(color, LIMBUS_COLOR, sdf.smoothstep(0.75, 0.95, radius))
 
-    def _eye_color(self, points, _spot_points):
+    def _eye_color(self, points: np.ndarray, _spot_points: np.ndarray) -> np.ndarray:
         local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
         u, v = local[..., 0], local[..., 1]
         # La pupila: un óvalo vertical; si es muy angosto, una rendija.
@@ -269,13 +285,13 @@ class Stella:
 class _Shape:
     """Va uniendo piezas y, si se pide, recuerda cuál queda más cerca de cada punto."""
 
-    def __init__(self, track_material):
-        self.distance = None
-        self.material = None
+    def __init__(self, track_material: bool) -> None:
+        self.distance: np.ndarray | None = None
+        self.material: np.ndarray | None = None
         self._track_material = track_material
-        self._closest = None
+        self._closest: np.ndarray | None = None
 
-    def add(self, piece, material, blend):
+    def add(self, piece: np.ndarray, material: int, blend: float) -> None:
         """Une una pieza a la figura; blend es el ancho de la juntura en cm."""
         if self.distance is None:
             self.distance = piece
@@ -288,16 +304,18 @@ class _Shape:
             self._closest = closeness
             self.material = np.full(piece.shape, material, dtype=np.int8)
             return
+        assert self.material is not None
         closer = closeness < self._closest
         self._closest = np.where(closer, closeness, self._closest)
         self.material = np.where(closer, np.int8(material), self.material)
 
-    def cut(self, piece, blend):
+    def cut(self, piece: np.ndarray, blend: float) -> None:
         """Le quita una pieza a la figura."""
+        assert self.distance is not None
         self.distance = sdf.smooth_subtract(self.distance, piece, blend)
 
 
-def _lemon(eye_local):
+def _lemon(eye_local: np.ndarray) -> np.ndarray:
     """Distancia en el plano del ojo a su abertura: un limón con la punta de afuera
     más alta. Negativa adentro."""
     tilt = np.radians(EYE_TILT_DEGREES)
@@ -311,17 +329,17 @@ def _lemon(eye_local):
     return np.maximum(upper, lower)
 
 
-def _lid_edge(eye_local):
+def _lid_edge(eye_local: np.ndarray) -> np.ndarray:
     """Altura del borde del párpado de arriba, en las coordenadas del ojo."""
     return np.full(eye_local.shape[:-1], LID_EDGE)
 
 
-def _eye_opening(eye_local):
+def _eye_opening(eye_local: np.ndarray) -> np.ndarray:
     """Lo que se ve del ojo: el limón menos lo que tapa el párpado de arriba."""
     return np.maximum(_lemon(eye_local), eye_local[..., 1] - _lid_edge(eye_local))
 
 
-def _ear_outline_and_side(local):
+def _ear_outline_and_side(local: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Silueta de la oreja en su plano y de qué lado de la lámina queda cada punto.
 
     La silueta tiene los bordes abombados, más arriba de la mitad. La lámina se curva:
@@ -340,7 +358,7 @@ def _ear_outline_and_side(local):
     return outline, (w - middle) / slope
 
 
-def _tail_pieces():
+def _tail_pieces() -> list[tuple[np.ndarray, np.ndarray, float, float]]:
     """Los tramos de la cola: (inicio, fin, radio inicial, radio final)."""
     start_angle, end_angle = np.radians(TAIL_ANGLES_DEGREES)
     steps = np.linspace(0.0, 1.0, TAIL_SEGMENTS + 1)
@@ -367,36 +385,40 @@ def _tail_pieces():
 TAIL_PIECES = _tail_pieces()
 
 
-def _add_tail(shape, points):
+def _add_tail(shape: _Shape, points: np.ndarray) -> None:
     for index, piece in enumerate(TAIL_PIECES):
         blend = 0.8 if index == 0 else 0.12
         shape.add(sdf.round_cone(points, *piece), SKIN, blend)
 
 
-def _spots(spot_points):
+def _spots(spot_points: np.ndarray) -> np.ndarray:
     """Cuánto de mancha clara hay en cada punto: 0 nada, 1 mancha."""
     noise = 0.6 * sdf.value_noise(spot_points * 1.9, seed=11)
     noise += 0.4 * sdf.value_noise(spot_points * 4.3, seed=12)
     return sdf.smoothstep(0.64, 0.72, noise)
 
 
-def _mottled(color, spot_points, amount=0.16):
+def _mottled(
+    color: np.ndarray,
+    spot_points: np.ndarray,
+    amount: float = 0.16,
+) -> np.ndarray:
     """Varía un poco el tono en manchones grandes, como la piel de verdad."""
     patches = sdf.value_noise(spot_points * 0.35, seed=13)
     return color * (1.0 - amount / 2 + amount * patches)[..., None]
 
 
-def _skin_color(points, spot_points):
+def _skin_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     color = _mottled(np.broadcast_to(BODY_COLOR, points.shape), spot_points)
     return sdf.mix_colors(color, SPOT_COLOR, _spots(spot_points))
 
 
-def _paw_color(points, spot_points):
+def _paw_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     color = _mottled(np.broadcast_to(PAW_COLOR, points.shape), spot_points, 0.08)
     return sdf.mix_colors(color, SPOT_COLOR, 0.5 * _spots(spot_points))
 
 
-def _head_color(points, spot_points):
+def _head_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     x = np.abs(points[..., 0])
     height = points[..., 1] - EYE_CENTER[1]
     depth = points[..., 2]
@@ -430,7 +452,7 @@ def _head_color(points, spot_points):
     return sdf.mix_colors(color, SPOT_COLOR, 0.6 * _spots(spot_points) * (1 - mask))
 
 
-def _lid_color(points, spot_points):
+def _lid_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     eye_local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
     color = sdf.mix_colors(_head_color(points, spot_points), EYE_RING_COLOR, 0.5)
     # El borde del párpado es oscuro, como un delineado.

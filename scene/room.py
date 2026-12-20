@@ -7,6 +7,7 @@ z = 0 y la pared izquierda en x = 0. El cuarto queda en x > 0, y > 0, z > 0.
 import functools
 import itertools
 import math
+from typing import cast
 
 import numpy as np
 
@@ -110,13 +111,13 @@ def _stella_room_box() -> tuple[pieces.Point3, pieces.Point3]:
     room_corners = np.asarray(STELLA_POSITION) + scaled
     low_corner = tuple(float(value) for value in room_corners.min(axis=0))
     high_corner = tuple(float(value) for value in room_corners.max(axis=0))
-    return low_corner, high_corner
+    return cast(tuple[pieces.Point3, pieces.Point3], (low_corner, high_corner))
 
 
 STELLA_ROOM_LOW, STELLA_ROOM_HIGH = _stella_room_box()
 
 
-def _floor_color(points, spot_points):
+def _floor_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     plank = np.floor(spot_points[..., 0] / 10.0).astype(np.int64)
     tone_index = FLOOR_PATTERN[plank % len(FLOOR_PATTERN)]
     color = FLOOR_TONES[tone_index]
@@ -125,7 +126,7 @@ def _floor_color(points, spot_points):
 
 
 def _wall_color(edge_axis: int, edge_limit: float) -> pieces.ColorFn:
-    def paint(points, _spot_points):
+    def paint(points: np.ndarray, _spot_points: np.ndarray) -> np.ndarray:
         color = np.broadcast_to(WALL_COLOR, points.shape)
         color = np.where((points[..., 1] < 10.0)[..., None], BASEBOARD_COLOR, color)
         top_edge = points[..., 1] > WALL_HEIGHT - 0.5
@@ -136,7 +137,7 @@ def _wall_color(edge_axis: int, edge_limit: float) -> pieces.ColorFn:
 
 
 def _certificate_paper_color(seal_low_x: float, seal_high_x: float) -> pieces.ColorFn:
-    def paint(points, spot_points):
+    def paint(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
         x, y = spot_points[..., 0], spot_points[..., 1]
         in_seal = (x >= seal_low_x) & (x <= seal_high_x) & (y >= 130.0) & (y <= 134.0)
         color = np.broadcast_to(PAPER_COLOR, points.shape)
@@ -145,7 +146,7 @@ def _certificate_paper_color(seal_low_x: float, seal_high_x: float) -> pieces.Co
     return paint
 
 
-def _laptop_base_color(points, _spot_points):
+def _laptop_base_color(points: np.ndarray, _spot_points: np.ndarray) -> np.ndarray:
     x, y, z = points[..., 0], points[..., 1], points[..., 2]
     on_top = y > 77.5
     in_keys = on_top & (x >= 49.0) & (x <= 75.0) & (z >= 39.0) & (z <= 49.0)
@@ -155,7 +156,7 @@ def _laptop_base_color(points, _spot_points):
     return np.where(in_pad[..., None], LAPTOP_PAD_COLOR, color)
 
 
-def _keyboard_color(points, spot_points):
+def _keyboard_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     col = np.floor(spot_points[..., 0] - 92.0).astype(np.int64)
     row = np.floor(spot_points[..., 2] - 44.0).astype(np.int64)
     is_key = (col % 3 != 2) & (row % 3 != 2)
@@ -164,14 +165,14 @@ def _keyboard_color(points, spot_points):
 
 
 def _badge_card_color(stripe_color: np.ndarray) -> pieces.ColorFn:
-    def paint(points, _spot_points):
+    def paint(points: np.ndarray, _spot_points: np.ndarray) -> np.ndarray:
         color = np.broadcast_to(PAPER_COLOR, points.shape)
         return np.where((points[..., 1] > 136.0)[..., None], stripe_color, color)
 
     return paint
 
 
-def _rug_color(points, spot_points):
+def _rug_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     x, z = spot_points[..., 0], spot_points[..., 2]
     on_border = (x < 30.0) | (x > 150.0) | (z < 146.0) | (z > 230.0)
     color = np.broadcast_to(RUG_CENTER_COLOR, points.shape)

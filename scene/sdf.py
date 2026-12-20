@@ -9,10 +9,19 @@ arreglos de forma (...). Las medidas van en centímetros. Las fórmulas de las p
 las de Inigo Quilez (https://iquilezles.org/articles/distfunctions/).
 """
 
+from collections.abc import Callable, Sequence
+
 import numpy as np
 
+type Vector3 = Sequence[float] | np.ndarray
+type DistanceFn = Callable[[np.ndarray], np.ndarray]
 
-def rotation(x_degrees=0.0, y_degrees=0.0, z_degrees=0.0):
+
+def rotation(
+    x_degrees: float = 0.0,
+    y_degrees: float = 0.0,
+    z_degrees: float = 0.0,
+) -> np.ndarray:
     """Devuelve la matriz que gira primero en X, luego en Y y al final en Z.
 
     Cada columna es uno de los ejes de la pieza, visto desde afuera.
@@ -30,7 +39,11 @@ def rotation(x_degrees=0.0, y_degrees=0.0, z_degrees=0.0):
     return turn_z @ turn_y @ turn_x
 
 
-def to_local(points, center, turn=None):
+def to_local(
+    points: np.ndarray,
+    center: Vector3,
+    turn: np.ndarray | None = None,
+) -> np.ndarray:
     """Pasa los puntos a las coordenadas de una pieza: su centro y sus ejes."""
     local = points - np.asarray(center, dtype=points.dtype)
     if turn is not None:
@@ -38,19 +51,24 @@ def to_local(points, center, turn=None):
     return local
 
 
-def mirror_x(points):
+def mirror_x(points: np.ndarray) -> np.ndarray:
     """Refleja los puntos al lado de +X, para armar una sola vez lo que va a pares."""
     mirrored = points.copy()
     mirrored[..., 0] = np.abs(mirrored[..., 0])
     return mirrored
 
 
-def sphere(points, center, radius):
+def sphere(points: np.ndarray, center: Vector3, radius: float) -> np.ndarray:
     """Distancia exacta a una esfera."""
     return np.linalg.norm(to_local(points, center), axis=-1) - radius
 
 
-def ellipsoid(points, center, radii, turn=None):
+def ellipsoid(
+    points: np.ndarray,
+    center: Vector3,
+    radii: Vector3,
+    turn: np.ndarray | None = None,
+) -> np.ndarray:
     """Distancia aproximada a un elipsoide: buena cerca de la piel, que lo que vale."""
     local = to_local(points, center, turn)
     radii = np.asarray(radii, dtype=points.dtype)
@@ -61,7 +79,13 @@ def ellipsoid(points, center, radii, turn=None):
     return np.where(k1 > 1e-9, k0 * (k0 - 1.0) / safe_k1, -radii.min())
 
 
-def round_cone(points, start, end, start_radius, end_radius):
+def round_cone(
+    points: np.ndarray,
+    start: Vector3,
+    end: Vector3,
+    start_radius: float,
+    end_radius: float,
+) -> np.ndarray:
     """Distancia a una cápsula que se afina: dos esferas unidas por un cono tangente."""
     start = np.asarray(start, dtype=points.dtype)
     axis = np.asarray(end, dtype=points.dtype) - start
@@ -86,7 +110,13 @@ def round_cone(points, start, end, start_radius, end_radius):
     )
 
 
-def uneven_capsule_2d(u, v, bottom_radius, top_radius, height):
+def uneven_capsule_2d(
+    u: np.ndarray,
+    v: np.ndarray,
+    bottom_radius: float,
+    top_radius: float,
+    height: float,
+) -> np.ndarray:
     """Distancia en el plano a dos círculos unidos por tangentes: el de abajo en (0, 0).
 
     Sirve para la silueta de una oreja: ancha abajo y con la punta redondeada.
@@ -102,7 +132,12 @@ def uneven_capsule_2d(u, v, bottom_radius, top_radius, height):
     return np.where(k < 0.0, near_bottom, near_rest)
 
 
-def box(points, low, high, radius=0.0):
+def box(
+    points: np.ndarray,
+    low: Vector3,
+    high: Vector3,
+    radius: float = 0.0,
+) -> np.ndarray:
     """Distancia exacta a una caja alineada a los ejes, con cantos redondeados."""
     low = np.asarray(low, dtype=points.dtype)
     high = np.asarray(high, dtype=points.dtype)
@@ -114,7 +149,13 @@ def box(points, low, high, radius=0.0):
     return outside + inside - radius
 
 
-def turned_box(points, center, size, turn, radius=0.0):
+def turned_box(
+    points: np.ndarray,
+    center: Vector3,
+    size: Vector3,
+    turn: np.ndarray,
+    radius: float = 0.0,
+) -> np.ndarray:
     """Distancia exacta a una caja centrada en center y girada con turn.
 
     Si radius > 0, redondea los cantos como en box manteniendo su tamaño.
@@ -124,7 +165,12 @@ def turned_box(points, center, size, turn, radius=0.0):
     return box(local, -half, half, radius)
 
 
-def cylinder(points, base, radius, height):
+def cylinder(
+    points: np.ndarray,
+    base: Vector3,
+    radius: float,
+    height: float,
+) -> np.ndarray:
     """Distancia exacta a un cilindro vertical, con la base en base y ese alto."""
     half_height = height * 0.5
     center = (base[0], base[1] + half_height, base[2])
@@ -136,7 +182,13 @@ def cylinder(points, base, radius, height):
     return outside + inside
 
 
-def torus(points, center, major_radius, minor_radius, axis=1):
+def torus(
+    points: np.ndarray,
+    center: Vector3,
+    major_radius: float,
+    minor_radius: float,
+    axis: int = 1,
+) -> np.ndarray:
     """Distancia exacta a un toro cuyo eje es axis (0 = X, 1 = Y, 2 = Z)."""
     if axis not in (0, 1, 2):
         raise ValueError(f"axis debe ser 0, 1 o 2, no {axis}")
@@ -146,7 +198,7 @@ def torus(points, center, major_radius, minor_radius, axis=1):
     return np.hypot(ring, local[..., axis]) - minor_radius
 
 
-def smooth_union(a, b, blend):
+def smooth_union(a: np.ndarray, b: np.ndarray, blend: float) -> np.ndarray:
     """Une dos figuras redondeando la juntura en un ancho de unos `blend` cm."""
     if blend <= 0:
         return np.minimum(a, b)
@@ -154,12 +206,12 @@ def smooth_union(a, b, blend):
     return np.minimum(a, b) - h * h * blend * 0.25
 
 
-def smooth_subtract(a, b, blend):
+def smooth_subtract(a: np.ndarray, b: np.ndarray, blend: float) -> np.ndarray:
     """Le quita la figura b a la figura a, con el borde redondeado."""
     return -smooth_union(-a, b, blend)
 
 
-def round_intersection(a, b, radius):
+def round_intersection(a: np.ndarray, b: np.ndarray, radius: float) -> np.ndarray:
     """Lo común a dos figuras, con el canto redondeado con ese radio, en cm.
 
     Es la fórmula de hg_sdf (https://mercury.sexy/hg_sdf/): exacta cuando las dos
@@ -169,13 +221,17 @@ def round_intersection(a, b, radius):
     return np.minimum(-radius, np.maximum(a, b)) + corner
 
 
-def smoothstep(edge0, edge1, x):
+def smoothstep(
+    edge0: float | np.ndarray,
+    edge1: float | np.ndarray,
+    x: np.ndarray,
+) -> np.ndarray:
     """Pasa de 0 a 1 sin saltos entre edge0 y edge1 (también si edge0 > edge1)."""
     t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
 
-def value_noise(points, seed=0):
+def value_noise(points: np.ndarray, seed: int = 0) -> np.ndarray:
     """Ruido suave entre 0 y 1 que cambia de valor más o menos cada unidad.
 
     Siempre da lo mismo para el mismo punto y la misma semilla: el modelo no cambia
@@ -199,7 +255,12 @@ def value_noise(points, seed=0):
     return total
 
 
-def _hash_to_unit(i, j, k, seed):
+def _hash_to_unit(
+    i: np.ndarray,
+    j: np.ndarray,
+    k: np.ndarray,
+    seed: int,
+) -> np.ndarray:
     """Convierte tres enteros y una semilla en un número fijo entre 0 y 1."""
     # La semilla se mezcla con enteros de Python: numpy avisa si un número suelto
     # (no un arreglo) se desborda, y aquí el desborde es a propósito.
@@ -218,7 +279,11 @@ def _hash_to_unit(i, j, k, seed):
     return (mixed >> np.uint64(40)).astype(np.float64) / float(1 << 24)
 
 
-def gradient(distance, points, step=0.01):
+def gradient(
+    distance: DistanceFn,
+    points: np.ndarray,
+    step: float = 0.01,
+) -> np.ndarray:
     """Pendiente de la función de distancia en cada punto, por diferencias centrales.
 
     Apunta hacia afuera de la piel; normalizada, es la normal de la superficie.
@@ -233,13 +298,18 @@ def gradient(distance, points, step=0.01):
     return result
 
 
-def normalize(vectors):
+def normalize(vectors: np.ndarray) -> np.ndarray:
     """Devuelve los vectores con largo 1 (los nulos quedan en cero)."""
     length = np.linalg.norm(vectors, axis=-1, keepdims=True)
     return vectors / np.maximum(length, 1e-12)
 
 
-def project_to_surface(distance, points, iterations=3, max_step=None):
+def project_to_surface(
+    distance: DistanceFn,
+    points: np.ndarray,
+    iterations: int = 3,
+    max_step: float | None = None,
+) -> np.ndarray:
     """Lleva cada punto a la piel siguiendo la pendiente de la función.
 
     max_step limita cuánto se mueve un punto en cada paso, para que un punto cerca de
@@ -258,7 +328,13 @@ def project_to_surface(distance, points, iterations=3, max_step=None):
     return projected
 
 
-def occlusion(distance, points, normals, reach=3.0, samples=5):
+def occlusion(
+    distance: DistanceFn,
+    points: np.ndarray,
+    normals: np.ndarray,
+    reach: float = 3.0,
+    samples: int = 5,
+) -> np.ndarray:
     """Cuánta luz del ambiente llega a cada punto de la piel: 1 sin tapar, 0 tapado.
 
     Mira la distancia a la figura a lo largo de la normal: si a una distancia h de la
@@ -275,19 +351,23 @@ def occlusion(distance, points, normals, reach=3.0, samples=5):
     return 1.0 - hidden / total_weight
 
 
-def mix_colors(first, second, amount):
+def mix_colors(
+    first: np.ndarray,
+    second: np.ndarray,
+    amount: float | np.ndarray,
+) -> np.ndarray:
     """Mezcla dos colores: amount 0 deja el primero y 1 deja el segundo."""
     amount = np.asarray(amount)[..., None]
     return first + (second - first) * amount
 
 
-def srgb_to_linear(color):
+def srgb_to_linear(color: Vector3) -> np.ndarray:
     """Convierte colores sRGB (los de un #rrggbb, de 0 a 1) a luz lineal."""
     color = np.asarray(color, dtype=np.float64)
     return np.where(color <= 0.04045, color / 12.92, ((color + 0.055) / 1.055) ** 2.4)
 
 
-def hex_color(code):
+def hex_color(code: str) -> np.ndarray:
     """Convierte '#rrggbb' en tres números sRGB de 0 a 1."""
     code = code.lstrip("#")
     return np.array([int(code[index : index + 2], 16) / 255 for index in (0, 2, 4)])

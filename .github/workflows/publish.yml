@@ -1,8 +1,8 @@
 # Publica el sitio en GitHub Pages en cada push a main.
-# La primera parte revisa el código con ruff, corre las pruebas con pytest y genera el
-# sitio con build_site.py, que se detiene si queda un dato por completar. Las pruebas de
-# JavaScript corren con Node. Solo si todo eso pasa, la segunda parte publica dist/. Si
-# algo falla, sigue la versión anterior.
+# La primera parte revisa el código con ruff y los tipos con mypy, corre las pruebas con
+# pytest y genera el sitio con build_site.py, que se detiene si queda un dato por
+# completar. Las pruebas de JavaScript corren con Node. Solo si todo eso pasa, la segunda
+# parte publica dist/. Si algo falla, sigue la versión anterior.
 name: Publicar
 
 on:
@@ -36,6 +36,8 @@ jobs:
         run: ruff check
       - name: Revisar formato
         run: ruff format --check --diff
+      - name: Revisar tipos
+        run: mypy
       - name: Pruebas
         run: python -m pytest
       - uses: actions/setup-node@v7

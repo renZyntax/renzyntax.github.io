@@ -1,4 +1,5 @@
-# Configuración de Ruff (revisa errores y formato) y de pytest (corre las pruebas).
+# Configuración de Ruff (revisa errores y formato), de mypy (revisa los tipos) y de
+# pytest (corre las pruebas).
 
 [tool.ruff]
 line-length = 88
@@ -8,6 +9,20 @@ target-version = "py314"
 # E/W pycodestyle · F pyflakes · I imports · N nombres (PEP 8) · UP moderniza
 # B bugs · SIM simplifica
 select = ["E", "F", "W", "I", "N", "UP", "B", "SIM"]
+
+[tool.mypy]
+# Las funciones que arman el sitio y el cuarto llevan tipos; las pruebas, no.
+files = ["scene", "build_scene.py", "build_site.py"]
+python_version = "3.14"
+strict = true
+# numpy devuelve Any en operaciones comunes (np.minimum, np.clip, a * 2.0): con este
+# aviso, cada una pediría un cast que no agrega nada.
+warn_return_any = false
+
+# pygltflib no trae tipos: mypy lo toma como Any.
+[[tool.mypy.overrides]]
+module = "pygltflib.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 # Las pruebas importan build_site.py desde la raíz del repo.

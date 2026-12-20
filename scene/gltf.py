@@ -7,6 +7,7 @@ antifaz, la nariz) saldrían en escalones.
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,7 +44,13 @@ class SceneNode:
     decals: tuple[Decal, ...] = ()
 
 
-def write_glb(path, mesh, *, roughness=0.85, name="stella"):
+def write_glb(
+    path: Path,
+    mesh: voxels.Mesh,
+    *,
+    roughness: float = 0.85,
+    name: str = "stella",
+) -> int:
     """Escribe la malla en path y devuelve cuántos bytes ocupa el archivo."""
     positions = (mesh.positions * METERS_PER_CM).astype(np.float32)
     vertex_count = len(positions)
@@ -52,6 +59,7 @@ def write_glb(path, mesh, *, roughness=0.85, name="stella"):
     # 4 bytes, y tres canales de 2 bytes ocupan 6.
     opaque = np.full((vertex_count, 1), 65535, dtype=np.uint16)
     colors = np.hstack([channels, opaque])
+    index_type: type[np.uint16] | type[np.uint32]
     if vertex_count <= 65535:
         index_type, index_component = np.uint16, pygltflib.UNSIGNED_SHORT
     else:
@@ -141,7 +149,12 @@ def write_glb(path, mesh, *, roughness=0.85, name="stella"):
     return path.stat().st_size
 
 
-def write_scene_glb(path, nodes, *, roughness=0.85) -> int:
+def write_scene_glb(
+    path: Path | str,
+    nodes: Sequence[SceneNode],
+    *,
+    roughness: float = 0.85,
+) -> int:
     """Escribe una escena con varios nodos en path y devuelve sus bytes."""
     gltf_nodes = []
     gltf_meshes = []
@@ -155,10 +168,10 @@ def write_scene_glb(path, nodes, *, roughness=0.85) -> int:
             ),
         )
     ]
-    textures = []
-    images = []
-    accessors = []
-    buffer_views = []
+    textures: list[pygltflib.Texture] = []
+    images: list[pygltflib.Image] = []
+    accessors: list[pygltflib.Accessor] = []
+    buffer_views: list[pygltflib.BufferView] = []
     chunks = []
     byte_offset = 0
 
@@ -183,6 +196,7 @@ def write_scene_glb(path, nodes, *, roughness=0.85) -> int:
     for mesh_index, node in enumerate(nodes):
         positions, colors, triangles = _deduplicate_mesh(node.mesh)
         vertex_count = len(positions)
+        index_type: type[np.uint16] | type[np.uint32]
         if vertex_count <= 65535:
             index_type, index_component = np.uint16, pygltflib.UNSIGNED_SHORT
         else:
@@ -378,7 +392,7 @@ def write_scene_glb(path, nodes, *, roughness=0.85) -> int:
     return Path(path).stat().st_size
 
 
-def _deduplicate_mesh(mesh):
+def _deduplicate_mesh(mesh: voxels.Mesh) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Junta vértices con igual posición (a 1e-4 cm) y mismo color en uint16."""
     channels = np.clip(np.round(mesh.colors * 65535), 0, 65535).astype(np.uint16)
     rounded = np.round(mesh.positions.astype(np.float64) * 1e4).astype(np.int64)

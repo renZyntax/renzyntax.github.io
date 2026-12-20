@@ -28,7 +28,7 @@ TORSO_RADIUS = 6.0
 TORSO_TURN = sdf.rotation(x_degrees=-15)
 
 
-def _torso_color(points, spot_points):
+def _torso_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     """Pinta el torso: camisa abierta con el polo visible al centro del pecho."""
     local = sdf.to_local(spot_points, TORSO_CENTER, TORSO_TURN)
     in_polo = (local[..., 2] < -4) & (np.abs(local[..., 0]) < 5)

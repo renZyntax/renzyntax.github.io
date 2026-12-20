@@ -7,6 +7,7 @@ entre las patas). Así el modelo se ve con volumen sin calcular sombras en el na
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
@@ -30,6 +31,20 @@ _FACE_AXES = {0: (1, 2), 1: (2, 0), 2: (0, 1)}
 _CORNER_STEPS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
 
 
+class VoxelModel(Protocol):
+    """Figura con distancia y color de piel para armar su malla."""
+
+    def distance(self, points: np.ndarray) -> np.ndarray:
+        """Distancia con signo de cada punto a la piel."""
+
+    def color(
+        self,
+        points: np.ndarray,
+        spot_points: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """Color sRGB de la piel en cada punto."""
+
+
 @dataclass(frozen=True)
 class VoxelGrid:
     """Cubitos llenos. filled lleva un borde vacío de un cubito por cada lado."""
@@ -38,7 +53,7 @@ class VoxelGrid:
     origin: np.ndarray
     size: float
 
-    def centers(self, indices):
+    def centers(self, indices: np.ndarray) -> np.ndarray:
         """Centro, en cm, de los cubitos con esos índices (de forma (n, 3))."""
         return self.origin + indices * self.size
 
@@ -52,7 +67,11 @@ class Mesh:
     triangles: np.ndarray
 
 
-def voxelize(distance, bounds, size):
+def voxelize(
+    distance: sdf.DistanceFn,
+    bounds: tuple[sdf.Vector3, sdf.Vector3],
+    size: float,
+) -> VoxelGrid:
     """Llena con cubitos de `size` cm lo que queda dentro de la figura.
 
     Hay una columna de cubitos centrada en x = 0, para que lo que va a pares quede
@@ -75,13 +94,13 @@ def voxelize(distance, bounds, size):
 
 
 def build_mesh(
-    grid,
-    model,
+    grid: VoxelGrid,
+    model: VoxelModel,
     *,
-    sides=ALL_SIDES,
-    shadow_distance=None,
-    far_shadow_reach=FAR_SHADOW_REACH,
-):
+    sides: frozenset[tuple[int, int]] = ALL_SIDES,
+    shadow_distance: sdf.DistanceFn | None = None,
+    far_shadow_reach: float = FAR_SHADOW_REACH,
+) -> Mesh:
     """Arma la malla de caras visibles con su color y la sombra de cada esquina.
 
     model debe tener distance(points) y color(points, spot_points).
@@ -127,11 +146,16 @@ def build_mesh(
     )
 
 
-def _lookup(filled, indices):
+def _lookup(filled: np.ndarray, indices: np.ndarray) -> np.ndarray:
     return filled[indices[:, 0], indices[:, 1], indices[:, 2]]
 
 
-def _face_corners(grid, face_voxels, axis, sign):
+def _face_corners(
+    grid: VoxelGrid,
+    face_voxels: np.ndarray,
+    axis: int,
+    sign: int,
+) -> tuple[np.ndarray, np.ndarray]:
     """Las cuatro esquinas de cada cara y su brillo según los cubitos de alrededor."""
     first, second = _FACE_AXES[axis]
     steps = _CORNER_STEPS if sign == 1 else _CORNER_STEPS[::-1]
@@ -161,7 +185,12 @@ def _face_corners(grid, face_voxels, axis, sign):
     return corners, light
 
 
-def _face_colors(grid, model, face_voxels, normal):
+def _face_colors(
+    grid: VoxelGrid,
+    model: VoxelModel,
+    face_voxels: np.ndarray,
+    normal: np.ndarray,
+) -> np.ndarray:
     """Color de cada cara: el de la piel más cercana al centro de la cara.
 
     Las manchas se deciden en el centro del cubito, para que sea de un solo tono.
@@ -174,7 +203,12 @@ def _face_colors(grid, model, face_voxels, normal):
     return model.color(on_skin, spot_points=centers)
 
 
-def _far_light(distance, corners, normal, reach):
+def _far_light(
+    distance: sdf.DistanceFn,
+    corners: np.ndarray,
+    normal: np.ndarray,
+    reach: float,
+) -> np.ndarray:
     """Cuánta luz llega de lejos a cada esquina, mirando hacia afuera de su cara."""
     flat = corners.reshape(-1, 3).astype(np.float32)
     normals = np.broadcast_to(normal.astype(np.float32), flat.shape)
@@ -182,7 +216,7 @@ def _far_light(distance, corners, normal, reach):
     return light.reshape(corners.shape[:2])
 
 
-def _split_faces(light, first_vertex):
+def _split_faces(light: np.ndarray, first_vertex: int) -> np.ndarray:
     """Parte cada cara en dos triángulos.
 
     La diagonal no pasa por la esquina más oscura: si pasara, la sombra se estiraría

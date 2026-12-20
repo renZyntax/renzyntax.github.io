@@ -84,7 +84,7 @@ pie.
    `StrictUndefined`, falla si la plantilla pide un dato que no existe.
 6. Borra el `dist/` anterior, copia `static/` y escribe las páginas encima. Así no queda
    publicada una página que ya no existe.
-7. GitHub Actions publica `dist/` solo si antes pasaron Ruff y las pruebas.
+7. GitHub Actions publica `dist/` solo si antes pasaron Ruff, mypy y las pruebas.
 
 ### Un certificado
 
@@ -135,6 +135,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Datos en TOML | Una base de datos | Son pocas fichas que cambian poco, y Python lee TOML sin instalar nada |
 | Una plantilla base, de la que heredan las páginas | Copiar el `<head>` en cada página, o armarla con partes y `{% include %}` | Lo común se cambia en un solo lugar; con partes, el esqueleto del HTML se seguiría repitiendo |
 | El contenido como dataclasses que se validan al leer | Revisar cada dato a mano, o Pydantic | Los mensajes salen de los campos, un contenido nuevo solo declara su dataclass y no se suma una dependencia |
+| mypy en modo estricto, en GitHub Actions | Solo Ruff | Ruff no revisa tipos. Con mypy, cada función dice qué recibe y qué devuelve, y GitHub Actions lo comprueba en cada push. Va sin `warn_return_any`, porque numpy devuelve `Any` en operaciones comunes y cada una pediría un cast |
 | GitHub Pages, con GitHub Actions | Vercel | Es gratis con un repo público y publica desde el mismo repo. El plan gratis de Vercel es solo para uso personal y no comercial |
 | Modelos generados con código | Modelarlos a mano en Blender o MagicaVoxel | Se pueden repetir, probar y guardar en git, y salen idénticos cada vez que se arman |
 | Sombras calculadas al armar el modelo | Sombras en vivo | En el celular, las sombras en vivo son lo que más frena |
@@ -170,11 +171,12 @@ Cada regla tiene una revisión que falla si se rompe:
 
 ## Cómo se comprueba
 
-En cada push a `main`, GitHub Actions corre Ruff (errores y formato), pytest y las
-pruebas de Node, y arma el sitio. Solo si todo pasa, una segunda parte publica `dist/`;
-si algo falla, sigue publicada la versión anterior. La parte que arma solo puede leer el
-repo, y los permisos para publicar van solo en la segunda: es el *principio de mínimo
-privilegio*. Si llega otro push mientras se publica, espera su turno.
+En cada push a `main`, GitHub Actions corre Ruff (errores y formato), mypy (tipos),
+pytest y las pruebas de Node, y arma el sitio. Solo si todo pasa, una segunda parte
+publica `dist/`; si algo falla, sigue publicada la versión anterior. La parte que arma
+solo puede leer el repo, y los permisos para publicar van solo en la segunda: es el
+*principio de mínimo privilegio*. Si llega otro push mientras se publica, espera su
+turno.
 
 Las pruebas son la especificación: el docstring de cada archivo de `tests/` dice qué
 exige. `room-view.js` no toca la página, así que sus cálculos (los fondos, el giro con
@@ -225,7 +227,8 @@ para mirarlas.
 - Medidas en centímetros, con el piso en y = 0, la pared del fondo en z = 0 y la pared
   izquierda en x = 0. Los `.glb` van en metros.
 - Python con PEP 8, revisado por Ruff. Los nombres van en inglés y los comentarios, en
-  español.
+  español. Las funciones que arman el sitio y el cuarto llevan tipos, y mypy los revisa
+  en modo estricto; las pruebas no los llevan.
 - Versiones fijas en `requirements.txt`, y Python 3.14 y Node 22 en local y en GitHub
   Actions: en los dos lados se instala lo mismo.
 - Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/)

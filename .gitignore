@@ -3,6 +3,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 
 # El sitio generado: lo arma build_site.py, en local y en GitHub Actions
 dist/
