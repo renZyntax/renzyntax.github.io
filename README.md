@@ -8,6 +8,9 @@ push a `main`, GitHub Actions corre `ruff`, `pytest` y las pruebas de JavaScript
 Node, genera el sitio y lo publica en GitHub Pages. Si algo falla, o si queda un dato
 marcado como `[DATO: …]`, no se publica y sigue la versión anterior.
 
+Las piezas, el recorrido de los datos y las decisiones están en
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Probarlo en tu equipo
 
 Con Python 3.14:

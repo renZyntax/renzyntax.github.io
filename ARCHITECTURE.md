@@ -1,0 +1,220 @@
+# Arquitectura
+
+Cómo está armado este portafolio: sus piezas, el recorrido de los datos, las decisiones
+con sus alternativas y lo que se comprueba antes de publicar. Para correrlo en tu
+equipo, mira el [README](README.md).
+
+## Qué resuelve
+
+Es un portafolio para reclutadores, que lo abren con poco tiempo desde una laptop o un
+celular. Su portada va a ser un cuarto en 3D: mi avatar programando en su Mac y mi gata
+Stella. Por eso pide cuatro cosas:
+
+- Que cada página se lea completa aunque el 3D o JavaScript no carguen.
+- Que sea liviano: comprimido, 1.5 MB como máximo en la primera visita con el cuarto y
+  200 KB en cualquier otra página.
+- Que sumar un dato sea editar un archivo de texto y hacer push.
+- Que no se publique nada que no pase sus revisiones.
+
+Hoy están publicadas la portada simple, la página 404 y el cuarto en `/cuarto/`, que
+sigue oculto mientras se prueba. Las páginas Sobre mí, Proyectos, Certificados,
+Habilidades, Eventos y Setup vienen después.
+
+## Vista general
+
+El sitio es estático: `build_site.py` arma el HTML una sola vez, al publicar, y GitHub
+Pages solo entrega archivos. No hay servidor ni base de datos que mantener. Son dos
+tuberías (*pipelines*): una arma los modelos 3D en local y la otra arma el sitio en
+GitHub Actions. Se juntan en `static/`.
+
+```text
+1. Los modelos, en local, cuando cambia scene/
+
+   scene/ ──► build_scene.py ──► cuarto.glb y avatar.glb ──► static/models/ (en git)
+
+2. El sitio, en GitHub Actions, en cada push a main
+
+   content/   ─┐
+   templates/ ─┼──► build_site.py ──► dist/ ──► GitHub Pages
+   static/    ─┘    revisa, arma y copia
+
+3. En el navegador
+
+   /  y la 404    HTML y CSS, sin JavaScript
+   /cuarto/       HTML ──► room.js ──► Three.js ──► carga los .glb y dibuja con WebGL 2
+```
+
+Las páginas no traen JavaScript y el 3D se suma encima, solo en `/cuarto/`. Esto se
+llama *mejora progresiva* (progressive enhancement): si el 3D falla, lo demás sigue en
+pie.
+
+## Mapa del código
+
+| Dónde | Qué hace |
+|---|---|
+| `build_site.py` | Revisa `content/` y `templates/`, arma las páginas con Jinja2 y escribe `dist/` |
+| `content/` | Los datos: `profile.toml` (nombre, rol, ciudad y enlaces) y `certificates/`, con un archivo TOML por certificado |
+| `templates/` | Las plantillas de Jinja2: la portada, la 404 y `/cuarto/` |
+| `static/` | Lo que se copia tal cual: estilos, letras, ícono, JavaScript, modelos y Three.js |
+| `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
+| `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
+| `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara |
+| `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre y los dos fondos |
+| `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
+| `tests/` | Pruebas de Python (pytest) y de JavaScript (`node --test`) |
+| `tools/check-page.mjs` | Revisa las páginas en un navegador sin ventana, en local |
+| `.github/workflows/publish.yml` | Revisa, prueba, arma y publica en cada push a `main` |
+
+## Recorrido de un dato
+
+### De `content/` a la portada
+
+1. `content/profile.toml` guarda, por ejemplo, `role = "Desarrollador backend junior ·
+   Python"`.
+2. `build_site.py` busca el marcador `[DATO:` en `content/` y `templates/`. Si queda
+   uno, se detiene y dice el archivo y la línea, sin escribir nada. Esto se llama
+   *fallar rápido* (fail fast): un dato pendiente nunca llega al sitio.
+3. Revisa los certificados (abajo).
+4. Lee el TOML con `tomllib`, de la librería estándar de Python, y se lo pasa a la
+   plantilla `index.html`.
+5. Jinja2 escapa el HTML de los datos (un `<` sale como texto) y, con
+   `StrictUndefined`, falla si la plantilla pide un dato que no existe.
+6. Borra el `dist/` anterior, copia `static/` y escribe las páginas encima. Así no queda
+   publicada una página que ya no existe.
+7. GitHub Actions publica `dist/` solo si antes pasaron Ruff y las pruebas.
+
+### Un certificado
+
+Se copia `content/certificates/_plantilla.toml` con un nombre sin «_» y se llenan
+`name`, `issuer`, `date` (una fecha de TOML, sin comillas) y `url` (un enlace https).
+`build_site.py` revisa todos los certificados, junta los problemas en un solo mensaje y
+no arma el sitio mientras quede uno. Los archivos que empiezan con «_», como la
+plantilla, no se revisan. Hoy el build ya revisa los certificados, pero ninguna página
+los muestra todavía: la de Certificados llega con las demás páginas.
+
+### El cuarto, de Python al navegador
+
+Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
+
+1. `sdf.py` describe figuras con *funciones de distancia con signo* (SDF): para cada
+   punto dicen a qué distancia está de la superficie, con signo negativo adentro. Hay
+   esferas, cajas, cápsulas y uniones suaves, con las fórmulas de Inigo Quilez.
+2. `pieces.py` junta figuras: una `Part` es una figura con su color y su caja, y una
+   `Piece` es un objeto del cuarto hecho de partes, con un mismo tamaño de cubito.
+3. `room.py`, `stella.py` y `avatar.py` guardan las medidas y los colores: las 22 piezas
+   del cuarto, Stella y el avatar.
+4. `voxels.py` llena con cubitos lo que queda dentro de cada figura (*voxelización*) y
+   arma la malla solo con las caras que dan al aire. En el cuarto y el avatar quedan
+   solo las tres que ve la cámara; Stella lleva todas. Cada esquina trae su sombra ya
+   calculada, más oscura cuanto más cubitos la rodean: es *oclusión ambiental*
+   horneada (baked) en el color.
+5. `skill_logos.py` pega los logos de Habilidades como imágenes planas, 1 mm delante
+   de cada cubo, con la misma sombra que su cara.
+6. `gltf.py` escribe todo en formato glTF binario (`.glb`) con pygltflib: un nodo por
+   pieza, colores de 16 bits y sin normales, porque Three.js las calcula planas cuando
+   faltan, que es lo que piden los cubitos.
+7. `build_scene.py` escribe tres archivos: una muestra de Stella sola, `cuarto.glb`
+   (23 nodos: las 22 piezas y Stella) y `avatar.glb`. Los dos últimos se copian a
+   `static/models/` y se guardan en git.
+8. En `/cuarto/`, `room.js` carga los dos modelos con el `GLTFLoader` de Three.js,
+   busca por nombre el foco de la lámpara, la pantalla y el vidrio de la ventana, y
+   les da luz según el fondo: noche o claro.
+
+## Decisiones y alternativas
+
+| Decisión | Alternativa | Por qué |
+|---|---|---|
+| Un generador propio en Python, con Jinja2 | Astro, o React con Waku | Astro ahorra JavaScript en las páginas, y estas ya no mandan nada. El peso de `/cuarto/` está en Three.js y los modelos, que Astro no cambia. Waku no tenía versión final (1.0.0-rc.7 en diciembre de 2026). Así el repo queda en Python, mi stack, con un build corto que se explica entero |
+| Datos en TOML | Una base de datos | Son pocas fichas que cambian poco, y Python lee TOML sin instalar nada |
+| GitHub Pages, con GitHub Actions | Vercel | Es gratis con un repo público y publica desde el mismo repo. El plan gratis de Vercel es solo para uso personal y no comercial |
+| Modelos generados con código | Modelarlos a mano en Blender o MagicaVoxel | Se pueden repetir, probar y guardar en git, y salen idénticos cada vez que se arman |
+| Sombras calculadas al armar el modelo | Sombras en vivo | En el celular, las sombras en vivo son lo que más frena |
+| Solo las caras que ve la cámara | Las seis caras de cada cubito | Menos triángulos: la cámara mira siempre desde la misma esquina |
+| Colores de 16 bits | 8 bits | Con 8 bits, los tonos oscuros de Stella salen en escalones |
+| WebGL 2 | WebGPU | WebGPU parpadeaba en iPhone ([bug 301627 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=301627)), y WebGL 2 corre en más equipos |
+| Three.js copiado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Un paso menos mientras el cuarto está en pruebas. Su costo está en «Límites conocidos» |
+| Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
+| El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
+| Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
+| `/cuarto/` oculta (`noindex` y sin enlaces) mientras se prueba | Cambiar la portada desde el inicio | La portada simple sigue funcionando todo ese tiempo |
+
+## Lo que siempre se cumple
+
+Cada regla tiene una revisión que falla si se rompe:
+
+- No se publica con un `[DATO: …]` pendiente ni con un certificado incompleto
+  (`test_build_site.py` y `test_certificates.py`).
+- Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
+  404 se muestra en cualquier dirección (`test_not_found_page.py` y
+  `test_room_page.py`).
+- Los modelos traen las piezas que `room.js` busca por nombre, y la lámpara apunta al
+  mismo punto en Python y en JavaScript (`test_room_page.py`). Son *pruebas de
+  contrato*: si un lado cambia sin el otro, la prueba falla.
+- Cada mueble se apoya en el piso o en la mesa, y ninguno se mete en otro
+  (`test_room.py`).
+- Los modelos salen idénticos cada vez que se arman (`test_room.py`, `test_avatar.py` y
+  `test_scene.py`). Esto se llama *armado reproducible*.
+- El peso comprimido no pasa los topes de «Qué resuelve» (`tools/check-page.mjs`, en
+  local).
+
+## Cómo se comprueba
+
+En cada push a `main`, GitHub Actions corre Ruff (errores y formato), pytest y las
+pruebas de Node, y arma el sitio. Solo si todo pasa, una segunda parte publica `dist/`;
+si algo falla, sigue publicada la versión anterior. La parte que arma solo puede leer el
+repo, y los permisos para publicar van solo en la segunda: es el *principio de mínimo
+privilegio*. Si llega otro push mientras se publica, espera su turno.
+
+Las pruebas son la especificación: el docstring de cada archivo de `tests/` dice qué
+exige. `room-view.js` no toca la página, así que sus cálculos (los fondos, el giro con
+el cursor y el encuadre) se prueban con Node, sin navegador; `room.js` se queda con lo
+que sí toca la página y WebGL. Ese reparto se llama *núcleo funcional y capa
+imperativa* (functional core, imperative shell).
+
+`tools/check-page.mjs` corre en local, después de `build_site.py`. Sirve `dist/` con
+gzip, como GitHub Pages, y abre cada página en un navegador sin ventana, en tamaño de
+celular (390 px) y de escritorio (1440 px). Revisa desborde, letras, contraste (WCAG
+2.2, nivel AA), enlaces, teclado, carga sin JavaScript, consola y peso, y deja capturas
+para mirarlas.
+
+## En el navegador
+
+- La cámara es ortográfica y mira en ángulo isométrico (45° y 54.74°). El encuadre se
+  calcula para que el cuarto entre completo en cualquier pantalla, aunque la cámara
+  gire con el cursor.
+- El fondo, noche o claro, se elige antes de pintar con un script corto en el `<head>`:
+  primero `?theme=` en la dirección, luego lo guardado en `localStorage` y, si no hay
+  nada, el modo del equipo. Así la página no parpadea.
+- La escena se dibuja solo cuando algo cambia: al mover el mouse, al cambiar el fondo o
+  el tamaño de la ventana. Quieta, no gasta batería. Esto se llama *renderizado bajo
+  demanda*.
+- La cámara sigue al mouse, no al dedo, y se queda quieta si el equipo pide menos
+  movimiento (`prefers-reduced-motion`).
+- Si no hay WebGL o los modelos no cargan, la página lo dice en un mensaje que los
+  lectores de pantalla anuncian (`role="status"`).
+- El monitor dibuja la forma de `dwindle_split.py`, de mi repo
+  [kitty-estilo-hyprland](https://github.com/renZyntax/kitty-estilo-hyprland): cada
+  línea es una barra con el color de su sintaxis, sin el texto.
+
+## Límites conocidos
+
+- Three.js se sirve sin minificar: son unos 460 KB de los 1 290 KB comprimidos que baja
+  la primera visita a `/cuarto/`. Empaquetado y minificado con esbuild, bajaría a unos
+  160 KB.
+- Los dos modelos pesan unos 775 KB comprimidos. Con la compresión meshopt de gltfpack,
+  bajarían a unos 340 KB, contando su decodificador.
+- Esas cifras se midieron en diciembre de 2026, sin aplicar los cambios: falta probar
+  que el cuarto se vea igual con ellos.
+- Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
+- `tools/check-page.mjs` y las capturas corren solo en local, no en GitHub Actions.
+
+## Convenciones
+
+- Medidas en centímetros, con el piso en y = 0, la pared del fondo en z = 0 y la pared
+  izquierda en x = 0. Los `.glb` van en metros.
+- Python con PEP 8, revisado por Ruff. Los nombres van en inglés y los comentarios, en
+  español.
+- Versiones fijas en `requirements.txt`, y Python 3.14 y Node 22 en local y en GitHub
+  Actions: en los dos lados se instala lo mismo.
+- Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/)
+  (`feat:`, `fix:`, `docs:`).
