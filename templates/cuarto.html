@@ -1,11 +1,13 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+{% extends "base.html" %}
+
+{% block meta %}
   <!-- Mientras se prueba, los buscadores no la guardan. -->
   <meta name="robots" content="noindex">
-  <title>Mi cuarto · {{ profile.name }}</title>
+{%- endblock %}
+
+{% block title %}Mi cuarto · {{ profile.name }}{% endblock %}
+
+{% block before_styles %}
   <script>
     (() => {
       const valid = (value) => value === "night" || value === "light";
@@ -26,15 +28,17 @@
     })();
   </script>
   <noscript><style>#room-status { display: none; }</style></noscript>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
+{%- endblock %}
+
+{% block after_styles %}
   <link rel="stylesheet" href="/css/room.css">
   <script type="importmap">{"imports": {"three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/"}}</script>
   <script type="module" src="/js/room.js"></script>
-</head>
-<body class="room-page">
+{%- endblock %}
+
+{% block body_attributes %} class="room-page"{% endblock %}
+
+{% block body %}
   <header class="room-top">
     <h1 class="room-name">{{ profile.name }}</h1>
     <div class="room-actions">
@@ -47,5 +51,4 @@
     <p class="room-status" id="room-status" role="status">Cargando el cuarto…</p>
     <noscript><p class="room-status">Para ver el cuarto en 3D, activa JavaScript.</p></noscript>
   </main>
-</body>
-</html>
+{%- endblock %}

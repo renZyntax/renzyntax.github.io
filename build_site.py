@@ -2,21 +2,24 @@
 
 Antes de escribir nada, revisa que no quede ningún dato por completar: si encuentra
 un marcador [DATO: …], se detiene y dice en qué archivo y en qué línea está.
-También revisa que cada certificado de content/certificates/ tenga su nombre, quién
-lo emite, la fecha y el enlace https, y se salta los archivos que empiezan con «_»,
-como la plantilla.
+También lee cada certificado de content/certificates/ como Certificate, una dataclass
+que dice qué datos lleva (nombre, quién lo emite, fecha y enlace https) y cómo se
+revisan, y se salta los archivos que empiezan con «_», como la plantilla.
 Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
 a la raíz del sitio: static/fonts/ queda en /fonts/.
-Además de la portada (index.html), escribe 404.html, que GitHub Pages muestra en
-cualquier dirección del sitio que no existe, y cuarto/index.html, la página del cuarto
-en 3D, que todavía no enlaza ninguna otra.
+Todas las páginas heredan de templates/base.html. Además de la portada (index.html),
+escribe 404.html, que GitHub Pages muestra en cualquier dirección del sitio que no
+existe, y cuarto/index.html, la página del cuarto en 3D, que todavía no enlaza ninguna
+otra.
 """
 
+import datetime
 import shutil
 import sys
 import tomllib
-from datetime import date, datetime
+from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import NewType
 from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
@@ -41,6 +44,20 @@ class InvalidCertificateError(Exception):
     """Un certificado de content/certificates/ está incompleto o mal escrito."""
 
 
+# Un enlace completo que empieza con https:// y lleva el sitio después.
+HttpsUrl = NewType("HttpsUrl", str)
+
+
+@dataclass(frozen=True)
+class Certificate:
+    """Un certificado de content/certificates/: un archivo TOML por certificado."""
+
+    name: str = field(metadata={"hint": "el nombre del certificado"})
+    issuer: str = field(metadata={"hint": "quién lo emite"})
+    date: datetime.date = field(metadata={"hint": "la fecha, sin comillas: AAAA-MM-DD"})
+    url: HttpsUrl = field(metadata={"hint": "el enlace para comprobarlo, con https://"})
+
+
 def find_placeholders(directories: list[Path]) -> list[str]:
     """Devuelve «archivo:línea: texto» por cada marcador [DATO: …] encontrado."""
     findings = []
@@ -56,59 +73,83 @@ def find_placeholders(directories: list[Path]) -> list[str]:
     return findings
 
 
-def find_certificate_problems(content_dir: Path) -> list[str]:
-    """Devuelve «archivo: problema» por cada certificado incompleto o mal escrito."""
-    certificates_dir = content_dir / "certificates"
-    if not certificates_dir.is_dir():
-        return []
-
-    missing_text_fields = (
-        ("name", "falta name (el nombre del certificado)"),
-        ("issuer", "falta issuer (quién lo emite)"),
-    )
-    missing_date = "falta date (la fecha, sin comillas: AAAA-MM-DD)"
-    missing_url = "falta url (el enlace para comprobarlo, con https://)"
-    wrong_date = "date debe ser una fecha sin comillas: AAAA-MM-DD"
-    wrong_url = "url debe ser un enlace completo que empiece con https://"
+def find_field_problems(model: type, data: dict[str, object]) -> list[str]:
+    """Devuelve un problema por cada campo de model que falta o está mal en data."""
+    model_fields = fields(model)
+    for model_field in model_fields:
+        if model_field.type not in (str, datetime.date, HttpsUrl):
+            raise TypeError(
+                f"{model.__name__}.{model_field.name}: "
+                f"no hay revisión para el tipo {model_field.type!r}"
+            )
 
     problems = []
-    for path in sorted(certificates_dir.glob("*.toml")):
-        if not path.is_file() or path.name.startswith("_"):
-            continue
-        relative_path = path.relative_to(content_dir.parent)
-        try:
-            with path.open("rb") as certificate_file:
-                data = tomllib.load(certificate_file)
-        except tomllib.TOMLDecodeError as error:
-            problems.append(f"{relative_path}: no se pudo leer: {error}")
-            continue
-
-        for field, missing_message in missing_text_fields:
-            value = data.get(field)
-            if field not in data or (isinstance(value, str) and not value.strip()):
-                problems.append(f"{relative_path}: {missing_message}")
-            elif not isinstance(value, str):
-                message = f"{field} debe ser texto entre comillas"
-                problems.append(f"{relative_path}: {message}")
-
-        value = data.get("date")
-        if "date" not in data or (isinstance(value, str) and not value.strip()):
-            problems.append(f"{relative_path}: {missing_date}")
-        elif not isinstance(value, date) or isinstance(value, datetime):
+    for model_field in model_fields:
+        name = model_field.name
+        hint = model_field.metadata["hint"]
+        value = data.get(name)
+        if name not in data or (isinstance(value, str) and not value.strip()):
+            problems.append(f"falta {name} ({hint})")
+        elif model_field.type is str:
+            if not isinstance(value, str):
+                problems.append(f"{name} debe ser texto entre comillas")
+        elif model_field.type is datetime.date:
             # En Python, datetime hereda de date; aquí solo vale una fecha sin hora.
-            problems.append(f"{relative_path}: {wrong_date}")
-
-        value = data.get("url")
-        if "url" not in data or (isinstance(value, str) and not value.strip()):
-            problems.append(f"{relative_path}: {missing_url}")
+            is_date = isinstance(value, datetime.date)
+            is_datetime = isinstance(value, datetime.datetime)
+            if not is_date or is_datetime:
+                problems.append(f"{name} debe ser una fecha sin comillas: AAAA-MM-DD")
         else:
             try:
                 parts = urlsplit(value) if isinstance(value, str) else None
             except ValueError:
                 parts = None
             if parts is None or parts.scheme != "https" or not parts.netloc:
-                problems.append(f"{relative_path}: {wrong_url}")
+                problems.append(
+                    f"{name} debe ser un enlace completo que empiece con https://"
+                )
 
+    return problems
+
+
+def read_collection[T](
+    content_dir: Path,
+    folder: str,
+    model: type[T],
+) -> tuple[list[T], list[str]]:
+    """Lee los archivos TOML de content/<folder>/ como model y revisa sus datos."""
+    collection_dir = content_dir / folder
+    if not collection_dir.is_dir():
+        return [], []
+
+    field_names = [model_field.name for model_field in fields(model)]
+    items: list[T] = []
+    problems: list[str] = []
+    for path in sorted(collection_dir.glob("*.toml")):
+        if not path.is_file() or path.name.startswith("_"):
+            continue
+        relative_path = path.relative_to(content_dir.parent)
+        try:
+            with path.open("rb") as item_file:
+                data = tomllib.load(item_file)
+        except tomllib.TOMLDecodeError as error:
+            problems.append(f"{relative_path}: no se pudo leer: {error}")
+            continue
+
+        file_problems = find_field_problems(model, data)
+        if file_problems:
+            problems.extend(f"{relative_path}: {problem}" for problem in file_problems)
+            continue
+
+        values = {name: data[name] for name in field_names}
+        items.append(model(**values))
+
+    return items, problems
+
+
+def find_certificate_problems(content_dir: Path) -> list[str]:
+    """Devuelve «archivo: problema» por cada certificado incompleto o mal escrito."""
+    _, problems = read_collection(content_dir, "certificates", Certificate)
     return problems
 
 

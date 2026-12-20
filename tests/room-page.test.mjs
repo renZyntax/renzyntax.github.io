@@ -108,16 +108,13 @@ function assertHalfSize(size, halfWidth, halfHeight) {
   assertClose(size.halfHeight, halfHeight, "halfHeight");
 }
 
-test("el script del fondo es el único sin atributos y va en <head>, antes de los estilos", () => {
+// Que vaya en <head> y antes de los estilos se revisa en la página generada, porque el
+// <head> lo arma templates/base.html: test_theme_script_runs_before_styles, en
+// tests/test_room_page.py.
+test("la plantilla del cuarto trae un solo <script> sin atributos: el del fondo", () => {
   const scripts = [...TEMPLATE.matchAll(PLAIN_SCRIPT)];
-  const headEnd = TEMPLATE.indexOf("</head>");
-  const firstStylesheet = TEMPLATE.indexOf('rel="stylesheet"');
 
   assert.equal(scripts.length, 1, "debe haber un solo <script> sin atributos");
-  assert.ok(headEnd > 0, "falta </head>");
-  assert.ok(firstStylesheet > 0, 'falta rel="stylesheet"');
-  assert.ok(scripts[0].index < headEnd, "el script debe ir en <head>");
-  assert.ok(scripts[0].index < firstStylesheet, "el script debe ir antes de los estilos");
 });
 
 // [caso, navegador falso, fondo esperado]

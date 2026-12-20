@@ -52,9 +52,9 @@ pie.
 
 | Dónde | Qué hace |
 |---|---|
-| `build_site.py` | Revisa `content/` y `templates/`, arma las páginas con Jinja2 y escribe `dist/` |
+| `build_site.py` | Revisa `content/` y `templates/`, lee los certificados como dataclasses, arma las páginas con Jinja2 y escribe `dist/` |
 | `content/` | Los datos: `profile.toml` (nombre, rol, ciudad y enlaces) y `certificates/`, con un archivo TOML por certificado |
-| `templates/` | Las plantillas de Jinja2: la portada, la 404 y `/cuarto/` |
+| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`, y la portada, la 404 y `/cuarto/`, que heredan de ella |
 | `static/` | Lo que se copia tal cual: estilos, letras, ícono, JavaScript, modelos y Three.js |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
@@ -76,7 +76,10 @@ pie.
    *fallar rápido* (fail fast): un dato pendiente nunca llega al sitio.
 3. Revisa los certificados (abajo).
 4. Lee el TOML con `tomllib`, de la librería estándar de Python, y se lo pasa a la
-   plantilla `index.html`.
+   plantilla `index.html`. Esta hereda de `base.html`, con `{% extends %}`, el
+   esqueleto del HTML y lo común del `<head>` (la codificación, el ícono, las letras y
+   la hoja de estilos), y solo llena sus bloques: el título y el contenido. Esto se
+   llama *herencia de plantillas*: lo común se escribe una sola vez.
 5. Jinja2 escapa el HTML de los datos (un `<` sale como texto) y, con
    `StrictUndefined`, falla si la plantilla pide un dato que no existe.
 6. Borra el `dist/` anterior, copia `static/` y escribe las páginas encima. Así no queda
@@ -87,9 +90,13 @@ pie.
 
 Se copia `content/certificates/_plantilla.toml` con un nombre sin «_» y se llenan
 `name`, `issuer`, `date` (una fecha de TOML, sin comillas) y `url` (un enlace https).
-`build_site.py` revisa todos los certificados, junta los problemas en un solo mensaje y
-no arma el sitio mientras quede uno. Los archivos que empiezan con «_», como la
-plantilla, no se revisan. Hoy el build ya revisa los certificados, pero ninguna página
+`build_site.py` lee cada archivo como `Certificate`, una dataclass congelada: sus campos
+dicen qué dato va, de qué tipo y qué pista dar si falta, y de ahí salen los mensajes.
+El lector, `read_collection`, sirve para cualquier carpeta de `content/` con su
+dataclass, y devuelve los modelos completos y los problemas. Es la idea de las
+*content collections* de Astro: un esquema por colección, que se valida al leer.
+`build_site.py` junta los problemas en un solo mensaje y no arma el sitio mientras
+quede uno. Los archivos que empiezan con «_», como la plantilla, no se revisan. Hoy el build ya revisa los certificados, pero ninguna página
 los muestra todavía: la de Certificados llega con las demás páginas.
 
 ### El cuarto, de Python al navegador
@@ -126,6 +133,8 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 |---|---|---|
 | Un generador propio en Python, con Jinja2 | Astro, o React con Waku | Astro ahorra JavaScript en las páginas, y estas ya no mandan nada. El peso de `/cuarto/` está en Three.js y los modelos, que Astro no cambia. Waku no tenía versión final (1.0.0-rc.7 en diciembre de 2026). Así el repo queda en Python, mi stack, con un build corto que se explica entero |
 | Datos en TOML | Una base de datos | Son pocas fichas que cambian poco, y Python lee TOML sin instalar nada |
+| Una plantilla base, de la que heredan las páginas | Copiar el `<head>` en cada página, o armarla con partes y `{% include %}` | Lo común se cambia en un solo lugar; con partes, el esqueleto del HTML se seguiría repitiendo |
+| El contenido como dataclasses que se validan al leer | Revisar cada dato a mano, o Pydantic | Los mensajes salen de los campos, un contenido nuevo solo declara su dataclass y no se suma una dependencia |
 | GitHub Pages, con GitHub Actions | Vercel | Es gratis con un repo público y publica desde el mismo repo. El plan gratis de Vercel es solo para uso personal y no comercial |
 | Modelos generados con código | Modelarlos a mano en Blender o MagicaVoxel | Se pueden repetir, probar y guardar en git, y salen idénticos cada vez que se arman |
 | Sombras calculadas al armar el modelo | Sombras en vivo | En el celular, las sombras en vivo son lo que más frena |
@@ -143,7 +152,9 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 Cada regla tiene una revisión que falla si se rompe:
 
 - No se publica con un `[DATO: …]` pendiente ni con un certificado incompleto
-  (`test_build_site.py` y `test_certificates.py`).
+  (`test_build_site.py`, `test_certificates.py` y `test_content_models.py`).
+- Lo común del `<head>` está una sola vez, en `templates/base.html`, y cada página
+  hereda de ella (`test_base_template.py`).
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
@@ -184,7 +195,8 @@ para mirarlas.
   gire con el cursor.
 - El fondo, noche o claro, se elige antes de pintar con un script corto en el `<head>`:
   primero `?theme=` en la dirección, luego lo guardado en `localStorage` y, si no hay
-  nada, el modo del equipo. Así la página no parpadea.
+  nada, el modo del equipo. Así la página no parpadea. Que el script vaya en el
+  `<head>` y antes de los estilos lo revisa `test_room_page.py`, en la página generada.
 - La escena se dibuja solo cuando algo cambia: al mover el mouse, al cambiar el fondo o
   el tamaño de la ventana. Quieta, no gasta batería. Esto se llama *renderizado bajo
   demanda*.

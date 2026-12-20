@@ -1,18 +1,12 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+{% extends "base.html" %}
+
+{% block meta %}
   <meta name="color-scheme" content="light">
-  <title>{{ profile.name }} · {{ profile.role }}</title>
-  <!-- Ícono de pestaña: la ventana de su kitty, con la barra amarilla del sitio. -->
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <!-- Las dos letras que se ven primero se piden antes que la hoja de estilos. -->
-  <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
-</head>
-<body>
+{%- endblock %}
+
+{% block title %}{{ profile.name }} · {{ profile.role }}{% endblock %}
+
+{% block body %}
   <!-- Piezas del dibujo, de la muestra «Sobre mí ilustrado»: se definen una vez y se usan con <use>. -->
   <svg class="defs" aria-hidden="true" focusable="false">
     <defs>
@@ -107,5 +101,4 @@
       </article>
     </div>
   </main>
-</body>
-</html>
+{%- endblock %}

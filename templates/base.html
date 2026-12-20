@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {%- block meta %}{% endblock %}
+  <title>{% block title %}{% endblock %}</title>
+  {%- block before_styles %}{% endblock %}
+  <!-- Todo lo propio empieza en «/»: la 404 se muestra en cualquier dirección que no existe. -->
+  <!-- Ícono de pestaña: la ventana de su kitty, con la barra amarilla del sitio. -->
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- Las dos letras que se ven primero se piden antes que la hoja de estilos. -->
+  <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  {%- block after_styles %}{% endblock %}
+</head>
+<body{% block body_attributes %}{% endblock %}>
+  {%- block body %}{% endblock %}
+</body>
+</html>

@@ -1,19 +1,14 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+{% extends "base.html" %}
+
+{% block meta %}
   <meta name="color-scheme" content="light">
   <!-- Los buscadores no guardan la página de error. -->
   <meta name="robots" content="noindex">
-  <title>Página no encontrada · {{ profile.name }}</title>
-  <!-- Todo lo propio empieza en «/»: esta página se muestra en cualquier dirección que no existe. -->
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
-</head>
-<body>
+{%- endblock %}
+
+{% block title %}Página no encontrada · {{ profile.name }}{% endblock %}
+
+{% block body %}
   <main class="band">
     <div class="in narrow">
       <article class="win" aria-labelledby="title">
@@ -39,5 +34,4 @@
       </article>
     </div>
   </main>
-</body>
-</html>
+{%- endblock %}

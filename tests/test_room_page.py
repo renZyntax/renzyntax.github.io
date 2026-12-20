@@ -9,7 +9,9 @@ lo dice; los modelos traen las piezas que la página ilumina, y la luz de la lá
 apunta al mismo punto que en scene/room.py.
 
 El script que elige el fondo y las funciones de static/js/room-view.js se prueban con
-Node, en tests/room-page.test.mjs.
+Node, en tests/room-page.test.mjs. Que ese script vaya en el <head> y antes de los
+estilos se revisa aquí, en la página generada, porque el <head> lo arma
+templates/base.html.
 """
 
 import json
@@ -62,6 +64,8 @@ NO_SCRIPT_TEXT = "Para ver el cuarto en 3D, activa JavaScript."
 # Cada href o src de la página.
 HTML_URL = re.compile(r'(?:href|src)="([^"]*)"')
 NOSCRIPT_BLOCK = re.compile(r"<noscript>(.*?)</noscript>", re.DOTALL)
+# Un <script> sin atributos: el que elige el fondo antes de pintar.
+PLAIN_SCRIPT = re.compile(r"<script>(.*?)</script>", re.DOTALL)
 IMPORT_MAP_BLOCK = re.compile(r'<script type="importmap">(.*?)</script>', re.DOTALL)
 HIDE_STATUS_STYLE = re.compile(
     r"\s*<style>\s*#room-status\s*\{\s*display:\s*none;?\s*\}\s*</style>\s*"
@@ -227,6 +231,21 @@ def test_room_page_controls_start_ready(room_html):
     assert tag == "p"
     assert status.get("role") == "status"
     assert [text.strip() for text in STATUS_TEXT.findall(room_html)] == [LOADING_TEXT]
+
+
+def test_theme_script_runs_before_styles(room_html):
+    """Un solo script sin atributos, el del fondo, en el <head> y antes de los estilos.
+
+    Así el fondo se elige antes de pintar. Se revisa en la página generada porque el
+    <head> lo arma templates/base.html; el script mismo se prueba con Node.
+    """
+    scripts = list(PLAIN_SCRIPT.finditer(room_html))
+    head_end = room_html.index("</head>")
+    styles_start = room_html.index('rel="stylesheet"')
+
+    assert len(scripts) == 1, "debe haber un solo <script> sin atributos"
+    assert scripts[0].start() < head_end, "el script debe ir en <head>"
+    assert scripts[0].start() < styles_start, "el script debe ir antes de los estilos"
 
 
 def test_room_page_explains_itself_without_javascript(room_html):
