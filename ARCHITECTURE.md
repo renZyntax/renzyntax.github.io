@@ -54,7 +54,7 @@ pie.
 |---|---|
 | `build_site.py` | Revisa `content/` y `templates/`, lee los certificados como dataclasses, arma las páginas con Jinja2 y escribe `dist/` |
 | `content/` | Los datos: `profile.toml` (nombre, rol, ciudad y enlaces) y `certificates/`, con un archivo TOML por certificado |
-| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`, y la portada, la 404 y `/cuarto/`, que heredan de ella |
+| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404 y `/cuarto/`, que heredan de ella, y `partials/`, con los dibujos, que se suman con `{% include %}` |
 | `static/` | Lo que se copia tal cual: estilos, letras, ícono, JavaScript, modelos y Three.js |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
