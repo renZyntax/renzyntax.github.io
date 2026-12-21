@@ -185,6 +185,8 @@ SITE_LINKS = [
 REAL_PAGES = sorted((CONTENT_DIR / "pages").glob("[!_]*.md"))
 
 MAIN_BLOCK = re.compile(r"<main\b.*?</main>", re.DOTALL)
+SCRIPT_BLOCK = re.compile(r"<script\b.*?</script>", re.DOTALL)
+STELLA_SCRIPT = '<script type="module" src="/js/stella.js"></script>'
 
 
 def make_content_dir(tmp_path, pages, certificates=None):
@@ -445,7 +447,6 @@ def test_page_has_its_bar_and_title(site_dir, route, title):
     [close] = bar.iter("a")
 
     assert f"<title>{escape(title)} · Nombre de prueba</title>" in html
-    assert "<script" not in html
     assert article.get("aria-labelledby") == heading.get("id")
     assert (bar.get("class"), get_text(bar)) == ("bar", f"cat · {slug}")
     assert (close.get("class"), close.get("href")) == ("x", "/")
@@ -558,6 +559,23 @@ def test_stella_sleeps_above_the_sections(site_dir, route):
     assert article[line].find("svg") is not None
     assert "section" not in [child.tag for child in article[:line]]
     assert {child.tag for child in article[line + 1 :]} == {"section"}
+
+
+@pytest.mark.parametrize(
+    ("route", "scripts"),
+    [
+        ("/sobre-mi/", []),
+        ("/proyectos/", [STELLA_SCRIPT]),
+        ("/certificados/", []),
+        ("/setup/", []),
+    ],
+)
+def test_script_only_where_stella_can_leap(site_dir, route, scripts):
+    """El script de Stella va solo si hay más de una línea: con dos secciones o más."""
+    html = read_html(site_dir, route.strip("/"))
+
+    assert SCRIPT_BLOCK.findall(html) == scripts
+    assert (site_dir / "js" / "stella.js").is_file()
 
 
 def test_certificate_says_who_when_and_where(site_dir):

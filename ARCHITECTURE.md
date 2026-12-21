@@ -45,13 +45,14 @@ juntan en `static/`.
 
 3. En el navegador
 
-   Las páginas    HTML y CSS, sin JavaScript
+   Las páginas    HTML y CSS ──► stella.js mueve a Stella, si hay varias secciones
    /cuarto/       HTML ──► room.js ──► Three.js ──► carga los .glb y dibuja con WebGL 2
 ```
 
-Las páginas no traen JavaScript y el 3D se suma encima, solo en `/cuarto/`. Esto se
-llama *mejora progresiva* (progressive enhancement): si el 3D falla, lo demás sigue en
-pie.
+Las páginas se leen completas sin JavaScript. Encima se suman el 3D, solo en `/cuarto/`,
+y Stella, que salta de línea en línea en las páginas con dos secciones o más. Esto se
+llama *mejora progresiva* (progressive enhancement): si algo de eso falla, lo demás
+sigue en pie.
 
 ## Mapa del código
 
@@ -67,6 +68,8 @@ pie.
 | `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara |
 | `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre y los dos fondos |
 | `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
+| `static/js/stella.js` | El salto de Stella en las páginas: mira el scroll, la cambia de línea y anima su dibujo |
+| `static/js/stella-path.js` | Cálculos puros del salto: qué línea le toca, cuánto dura y por dónde va |
 | `tests/` | Pruebas de Python (pytest) y de JavaScript (`node --test`) |
 | `tools/check-page.mjs` | Revisa las páginas en un navegador sin ventana, en local |
 | `.github/workflows/publish.yml` | Revisa, prueba, arma y publica en cada push a `main` |
@@ -182,7 +185,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 
 | Decisión | Alternativa | Por qué |
 |---|---|---|
-| Un generador propio en Python, con Jinja2 y markdown-it-py | Astro, o React con Waku | Astro ahorra JavaScript en las páginas, y estas ya no mandan nada. El peso de `/cuarto/` está en Three.js y los modelos, que Astro no cambia. Waku no tenía versión final (1.0.0-rc.7 en diciembre de 2026). Así el repo queda en Python, mi stack, con un build corto que se explica entero |
+| Un generador propio en Python, con Jinja2 y markdown-it-py | Astro, o React con Waku | Astro ahorra JavaScript en las páginas, y estas mandan solo el salto de Stella, unos 3 KB comprimidos. El peso de `/cuarto/` está en Three.js y los modelos, que Astro no cambia. Waku no tenía versión final (1.0.0-rc.7 en diciembre de 2026). Así el repo queda en Python, mi stack, con un build corto que se explica entero |
 | Datos en TOML y textos en Markdown | Una base de datos | Son pocas fichas que cambian poco, y Python lee TOML sin instalar nada |
 | Una plantilla base, de la que heredan las páginas | Copiar el `<head>` en cada página, o armarla con partes y `{% include %}` | Lo común se cambia en un solo lugar; con partes, el esqueleto del HTML se seguiría repitiendo |
 | El contenido como dataclasses que se validan al leer | Revisar cada dato a mano, o Pydantic | Los mensajes salen de los campos, un contenido nuevo solo declara su dataclass y no se suma una dependencia |
@@ -198,6 +201,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
 | Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
+| El salto de Stella con las animaciones del navegador (Web Animations API) | Una librería como GSAP, o CSS atado al scroll con `animation-timeline` | Son dos archivos chicos y sin dependencias. Atado al scroll, el salto se quedaría a medio camino al detenerse; así, una vez que salta, llega a su línea |
 | `/cuarto/` oculta (`noindex` y sin enlaces) mientras se prueba | Cambiar la portada desde el inicio | La portada simple sigue funcionando todo ese tiempo |
 
 ## Lo que siempre se cumple
@@ -215,6 +219,10 @@ Cada regla tiene una revisión que falla si se rompe:
   ninguna repite el título ni la descripción de otra (`test_previews.py`).
 - La tarjeta mide 1200 × 630, pesa menos de 600 KB y dice lo mismo que `profile.toml`
   (`test_card.py`).
+- El script de Stella va solo en las páginas con dos secciones o más; en las demás no hay
+  adónde saltar (`test_pages.py`).
+- Stella llega a la última línea al bajar y vuelve a la primera al subir. Si el equipo
+  pide menos movimiento, sigue dormida (`tools/check-page.mjs`, en local).
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
@@ -240,14 +248,15 @@ turno.
 Las pruebas son la especificación: el docstring de cada archivo de `tests/` dice qué
 exige. `room-view.js` no toca la página, así que sus cálculos (los fondos, el giro con
 el cursor y el encuadre) se prueban con Node, sin navegador; `room.js` se queda con lo
-que sí toca la página y WebGL. Ese reparto se llama *núcleo funcional y capa
-imperativa* (functional core, imperative shell).
+que sí toca la página y WebGL. `stella-path.js` y `stella.js` se reparten igual. Ese
+reparto se llama *núcleo funcional y capa imperativa* (functional core, imperative
+shell).
 
 `tools/check-page.mjs` corre en local, después de `build_site.py`. Sirve `dist/` con
 gzip, como GitHub Pages, y abre cada página en un navegador sin ventana, en tamaño de
 celular (390 px) y de escritorio (1440 px). Revisa desborde, letras, contraste (WCAG
-2.2, nivel AA), enlaces, teclado, carga sin JavaScript, consola y peso, y deja capturas
-para mirarlas.
+2.2, nivel AA), los saltos de Stella, enlaces, teclado, carga sin JavaScript, consola
+y peso, y deja capturas para mirarlas.
 
 ## En el navegador
 
@@ -263,6 +272,12 @@ para mirarlas.
   demanda*.
 - La cámara sigue al mouse, no al dedo, y se queda quieta si el equipo pide menos
   movimiento (`prefers-reduced-motion`).
+- En las páginas, Stella va a la última línea que ya pasaste. Tu punto de lectura se
+  calcula: al comienzo está al 30 % de la pantalla y al final de la página, al 100 %. Así
+  llega a todas las líneas, también en las páginas cortas. Para que no vaya y venga en el
+  borde de una línea hay 24 px de holgura. Esto se llama *histéresis* (hysteresis).
+- El salto dura entre 0.5 y 0.9 segundos, según la distancia, y pasa por detrás del texto.
+  A los 5 segundos quieta, Stella se vuelve a dormir.
 - Si no hay WebGL o los modelos no cargan, la página lo dice en un mensaje que los
   lectores de pantalla anuncian (`role="status"`).
 - El monitor dibuja la forma de `dwindle_split.py`, de mi repo

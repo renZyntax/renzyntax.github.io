@@ -6,6 +6,12 @@
 
 {% block title %}{{ page.title }} · {{ profile.name }}{% endblock %}
 
+{% block after_styles %}
+  {%- if page.sections | length > 1 %}
+  <script type="module" src="/js/stella.js"></script>
+  {%- endif %}
+{%- endblock %}
+
 {% block body %}
   <main class="band">
     <div class="in">

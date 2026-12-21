@@ -1,6 +1,7 @@
 /* Sirve dist/ por HTTP con un servidor propio, abre cada página en un navegador sin
-   ventana y revisa desborde, letras, contraste, enlaces, teclado, carga sin JavaScript,
-   consola y peso comprimido en celular y escritorio. Deja capturas para mirarlas a ojo.
+   ventana y revisa desborde, letras, contraste, los saltos de Stella, enlaces, teclado,
+   carga sin JavaScript, consola y peso comprimido en celular y escritorio. Deja capturas
+   para mirarlas a ojo.
 
    Usa un perfil desechable: no toca tu navegador de uso diario.
    Antes de correrlo, genera el sitio con:  .venv/bin/python build_site.py
@@ -33,7 +34,7 @@ const BROWSER_CANDIDATES = [
   "/usr/bin/chromium",
 ];
 const PORT = 9466;
-const TIMEOUT_MS = 120_000;
+const TIMEOUT_MS = 180_000;
 const PROJECT = path.resolve(import.meta.dirname, "..");
 const DIST_DIR = path.join(PROJECT, "dist");
 const SHOTS_DIR = process.argv[2]
@@ -173,6 +174,41 @@ const CONTRAST_CHECK = `(() => {
     }
   }
   return { measured, failures };
+})()`;
+
+/* Dice en qué línea está Stella, a cuántos px de ella, qué pose se ve y si se mueve. Las
+   líneas son la de .sep y el borde de arriba de cada sección que tiene otra encima. En su
+   dibujo, la línea queda a 59 px. Su cola se mueve sola con una animación de CSS: no cuenta. */
+const STELLA_STATE = `(() => {
+  const stella = document.querySelector(".stella");
+  const first = document.querySelector(".sep");
+  if (!stella || !first) return null;
+  const lines = [first, ...document.querySelectorAll(".sec + .sec")];
+  const line = lines.indexOf(stella.parentElement);
+  const holder = stella.parentElement.getBoundingClientRect().top;
+  const inset = line === 0 ? parseFloat(getComputedStyle(first, "::before").top) : 0;
+  return {
+    lineCount: lines.length,
+    line,
+    gap: stella.getBoundingClientRect().top + 59 - holder - inset,
+    pose: stella.dataset.pose,
+    visiblePoses: [...stella.querySelectorAll(".stella-body > g")]
+      .filter(pose => getComputedStyle(pose).display !== "none").length,
+    isMoving: stella.getAnimations({ subtree: true }).some(
+      animation => !(animation instanceof CSSAnimation) && animation.playState === "running",
+    ),
+    canScroll: document.documentElement.scrollHeight > innerHeight,
+  };
+})()`;
+
+// Baja por pasos desde arriba, como un lector: de un solo brinco, Stella no despierta antes.
+const SCROLL_DOWN = `(async () => {
+  const end = document.documentElement.scrollHeight - innerHeight;
+  for (let top = 0; top < end; top += innerHeight / 3) {
+    scrollTo({ top, behavior: "instant" });
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  scrollTo({ top: end, behavior: "instant" });
 })()`;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -477,7 +513,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 const timeout = setTimeout(async () => {
   timedOut = true;
-  console.error("La revisión no terminó en 120 s");
+  console.error(`La revisión no terminó en ${TIMEOUT_MS / 1000} s`);
   await cleanup();
   process.exit(2);
 }, TIMEOUT_MS);
@@ -887,6 +923,77 @@ try {
     );
   }
 
+  const isResting = (stella, line) => stella.line === line
+    && Math.abs(stella.gap) <= 1
+    && stella.visiblePoses === 1
+    && ["awake", "sleep"].includes(stella.pose)
+    && !stella.isMoving;
+
+  const describeStella = stella => `línea ${stella.line} de 0 a ${stella.lineCount - 1}, a `
+    + `${stella.gap.toFixed(1)} px, pose ${stella.pose}, ${stella.visiblePoses} a la vista`
+    + (stella.isMoving ? ", en movimiento" : "");
+
+  async function waitForStella(isReady, timeoutMs = 4000) {
+    const deadline = Date.now() + timeoutMs;
+    let stella = await evaluate(STELLA_STATE);
+    while (!isReady(stella) && Date.now() < deadline) {
+      await sleep(50);
+      stella = await evaluate(STELLA_STATE);
+    }
+    return stella;
+  }
+
+  const setReducedMotion = value => send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  });
+
+  // Una vez en toda la corrida: esperar a que se duerma toma 5 s.
+  let hasCheckedSleep = false;
+
+  async function checkStella(label) {
+    const start = await evaluate(STELLA_STATE);
+    if (start === null || start.lineCount < 2) return;
+
+    await setReducedMotion("reduce");
+    await evaluate(SCROLL_DOWN);
+    await sleep(500);
+    const still = await evaluate(STELLA_STATE);
+    check(
+      `${label}: con menos movimiento, Stella sigue dormida en la primera línea`,
+      isResting(still, 0) && still.pose === "sleep",
+      describeStella(still),
+    );
+
+    await setReducedMotion("no-preference");
+    const lastLine = start.canScroll ? start.lineCount - 1 : 0;
+    await evaluate(SCROLL_DOWN);
+    const below = await waitForStella(stella => isResting(stella, lastLine));
+    check(
+      `${label}: al bajar, Stella llega a la línea ${lastLine}`,
+      isResting(below, lastLine),
+      describeStella(below),
+    );
+
+    await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+    const above = await waitForStella(stella => isResting(stella, 0));
+    check(
+      `${label}: al volver arriba, Stella vuelve a la primera línea`,
+      isResting(above, 0),
+      describeStella(above),
+    );
+
+    if (!hasCheckedSleep && lastLine > 0) {
+      hasCheckedSleep = true;
+      const asleep = await waitForStella(stella => stella.pose === "sleep", 7000);
+      check(
+        `${label}: quieta, Stella se vuelve a dormir`,
+        isResting(asleep, 0) && asleep.pose === "sleep",
+        describeStella(asleep),
+      );
+    }
+    await send("Emulation.setEmulatedMedia", { features: [] });
+  }
+
   async function measureWeight(pageUrl) {
     await send("Network.enable");
     await send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -1018,6 +1125,7 @@ try {
       );
 
       await shot(`${page.shotName}-${viewport.name}`);
+      await checkStella(`${page.route} ${viewport.name}`);
     }
 
     const desktopViewport = VIEWPORTS.find(viewport => viewport.name === "escritorio");

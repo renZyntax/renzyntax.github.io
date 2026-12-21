@@ -118,6 +118,7 @@ main {
   border: var(--line);
   border-radius: 16px;
   container-type: inline-size;
+  isolation: isolate;
 }
 
 .bar {
@@ -313,7 +314,7 @@ main {
   margin-block: 26px 30px;
 }
 
-/* Stella duerme sobre la línea y la cola le cuelga. */
+/* La línea donde duerme Stella, con aire abajo para la cola, que le cuelga. */
 .sep {
   position: relative;
   height: 96px;
@@ -327,22 +328,42 @@ main {
   border-top: var(--line);
 }
 
-.sep svg {
+/* Stella se echa sobre una línea, que queda a 59 px de alto en su dibujo. En las secciones
+   pares descansa más a la izquierda, para que cada salto tenga recorrido. */
+.stella {
   position: absolute;
-  top: 0;
+  top: -61px;
   right: clamp(16px, 9%, 120px);
   width: 160px;
   height: 96px;
+  pointer-events: none;
+  transform-origin: 80px 44px;
+}
+
+.sep > .stella {
+  top: 0;
+}
+
+.sec:nth-of-type(even) > .stella {
+  right: clamp(110px, 32%, 290px);
 }
 
 .sec {
+  position: relative;
   display: grid;
   gap: 18px 48px;
   padding: clamp(20px, 5cqi, 56px);
 }
 
+/* Aire para Stella: arriba de una línea entran sus orejas, y abajo, su cola sin tocar el
+   título. */
+.sec:not(:last-child) {
+  padding-bottom: 72px;
+}
+
 .sec + .sec {
   border-top: var(--line);
+  padding-top: clamp(32px, 5cqi, 56px);
 }
 
 /* Con 36 px como máximo, «organicscience.pe» mide 280 y entra en la columna de 18rem sin partirse. */
@@ -633,8 +654,36 @@ main {
   display: inline;
 }
 
+/* En el aire pasa por detrás del texto; .win, con isolation, la deja delante del papel. */
+.stella[data-pose="leap"] {
+  z-index: -1;
+}
+
+.stella-body {
+  transform-box: view-box;
+  transform-origin: 80px 60px;
+}
+
+.stella[data-facing="right"] .stella-body {
+  scale: -1 1;
+}
+
+/* Un número par de veces, para que la cola termine en su sitio y no de golpe. */
+.stella[data-pose="awake"] .tail {
+  transform-box: view-box;
+  transform-origin: 118px 50px;
+  animation: stella-tail 0.8s ease-in-out 4 alternate;
+}
+
+@keyframes stella-tail {
+  to {
+    transform: rotate(-9deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
