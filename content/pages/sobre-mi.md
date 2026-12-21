@@ -2,7 +2,7 @@
 
 Soy desarrollador de software y trabajo con Python. Busco un puesto de backend o automatización, remoto o en Lima.
 
-Empecé en soporte técnico, con las computadoras y el WordPress de una empresa. Al ver hasta dónde llegaba WordPress, pasé a programar, y en 2026 dirigí y publiqué el sitio nuevo de esa misma empresa, organicscience.pe.
+Empecé en soporte técnico, con las computadoras y el WordPress de una empresa. Al ver hasta dónde llegaba WordPress, pasé a programar, y en 2026 dirigí y publiqué el sitio nuevo de esa misma empresa, [organicscience.pe](https://organicscience.pe).
 
 En la granja de gallinas ponedoras de mi familia, en Ayacucho, construyo FincaCore, una aplicación de escritorio en Python para llevar la operación, y una API de pedidos con Django REST. Las dos siguen en desarrollo y todavía no se usan en la granja.
 

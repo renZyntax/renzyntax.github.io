@@ -1,16 +1,6 @@
 # Proyectos
 
-Puedes leer el código de dos de ellos: el de mi terminal y el de este sitio. Los demás tienen repositorio privado.
-
-## Terminal estilo Hyprland
-
-Público y en uso · [github.com/renZyntax/kitty-estilo-hyprland](https://github.com/renZyntax/kitty-estilo-hyprland)
-
-Es la configuración de mi terminal en Mac, que se maneja como Hyprland, el gestor de ventanas que instalé en mi PC con Fedora. Llevé su layout dwindle a kitty con un script en Python: el panel nuevo se abre a la derecha si el activo es más ancho que alto, y abajo si es más alto. También sumé una barra con el programa y la carpeta de cada panel, porque suelo tener varias sesiones abiertas a la vez y así no las confundo.
-
-El repositorio trae además zsh, Neovim y yazi ya configurados, y un instalador que enlaza cada archivo donde lo busca su programa. Uso esta configuración a diario en mi Mac, y GitHub Actions corre las pruebas del script con cada cambio.
-
-Python · kitty · zsh · pytest · GitHub Actions
+Puedes leer el código de dos de ellos: el de este sitio y el de mi terminal. Los demás tienen repositorio privado.
 
 ## FincaCore
 
@@ -34,7 +24,7 @@ Python · Django REST · PostgreSQL · React
 
 Publicado en diciembre de 2026 · [organicscience.pe](https://organicscience.pe) · repositorio privado
 
-Es el sitio B2B de DB Organic Science, una empresa peruana: un catálogo con cotizaciones, panel y versión en inglés, hecho en Laravel y MariaDB. Lo dirigí y lo publiqué en reemplazo de su WordPress con Elementor.
+Es el sitio B2B de DB Organic Science, una empresa peruana: un catálogo con cotizaciones, panel y versión en inglés, hecho en Laravel y MariaDB. Lo dirigí y lo publiqué en reemplazo de su WordPress con Elementor. Mi nombre está al pie de cada página.
 
 La migración fue por fases, en cPanel y por terminal, y no rompió enlaces: 60 páginas, 76 redirecciones y 71 PDF revisados con un script. También gestioné la corrección de 10 de los 11 hallazgos de una auditoría previa, cada una con su prueba automatizada.
 
@@ -42,8 +32,18 @@ Laravel · MariaDB · cPanel
 
 ## Este sitio
 
-En construcción · [github.com/renZyntax/renzyntax.github.io](https://github.com/renZyntax/renzyntax.github.io)
+Publicado · [github.com/renZyntax/renzyntax.github.io](https://github.com/renZyntax/renzyntax.github.io)
 
 Es mi portafolio, que definí y dirigí. Un script en Python genera estas páginas, y GitHub Actions las publica solo si pasan las pruebas y la revisión de estilo del código. Lo que sigue es la portada en 3D: un cuarto de trabajo hecho de cubitos, con mi avatar y mi gata Stella, donde cada objeto abre una de estas páginas.
 
 Python · Jinja2 · numpy · pytest · GitHub Actions
+
+## Terminal estilo Hyprland
+
+Público y en uso · [github.com/renZyntax/kitty-estilo-hyprland](https://github.com/renZyntax/kitty-estilo-hyprland)
+
+Es la configuración de mi terminal en Mac, que se maneja como Hyprland, el gestor de ventanas que instalé en mi PC con Fedora. Llevé su layout dwindle a kitty con un script en Python: el panel nuevo se abre a la derecha si el activo es más ancho que alto, y abajo si es más alto. También sumé una barra con el programa y la carpeta de cada panel, porque suelo tener varias sesiones abiertas a la vez y así no las confundo.
+
+El repositorio trae además zsh, Neovim y yazi ya configurados, y un instalador que enlaza cada archivo donde lo busca su programa. Uso esta configuración a diario en mi Mac, y GitHub Actions corre las pruebas del script con cada cambio.
+
+Python · kitty · zsh · pytest · GitHub Actions

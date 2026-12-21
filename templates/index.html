@@ -21,6 +21,9 @@
             <h1 class="name" id="name">{{ profile.name }}</h1>
             <p class="role">{{ profile.role }}</p>
             <p class="place">{{ profile.location }}</p>
+            {%- if profile.summary is defined %}
+            <p class="lead">{{ profile.summary }}</p>
+            {%- endif %}
             <ul class="keys">
               {%- for link in profile.links %}
               <li><a class="key{% if loop.first %} main{% endif %}" href="{{ link.url }}">{{ link.label }}</a></li>

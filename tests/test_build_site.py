@@ -3,7 +3,8 @@
 Comprueban que la portada se genera con los datos de content/profile.toml, que el
 sitio no se genera si queda un marcador [DATO: …], que static/ llega tal cual al
 sitio, que cada archivo propio que se pide existe, que la portada lleva su ícono de
-pestaña, que el CV está a un toque y sin teléfono, y que cada letra va con su licencia.
+pestaña, que dice qué hace y qué busca, que el CV y el correo están a un toque, que el
+CV va sin teléfono y que cada letra va con su licencia.
 """
 
 import re
@@ -175,14 +176,53 @@ def test_home_page_has_tab_icon(tmp_path):
         assert color in icon_text, f"falta el color {color} en el ícono"
 
 
+def test_home_page_has_its_summary(tmp_path):
+    """La frase de profile.toml sale en la portada, antes de las teclas."""
+    content_dir = make_content_dir(tmp_path, 'summary = "Hago esto."\n' + TEST_PROFILE)
+    output_dir = tmp_path / "dist"
+
+    build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    html = (output_dir / "index.html").read_text(encoding="utf-8")
+    assert '<p class="lead">Hago esto.</p>' in html
+    assert html.index("Hago esto.") < html.index('<ul class="keys">')
+
+
+def test_summary_is_optional(tmp_path):
+    """Sin la frase, la portada se genera igual y no deja un párrafo vacío."""
+    content_dir = make_content_dir(tmp_path, TEST_PROFILE)
+    output_dir = tmp_path / "dist"
+
+    build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    assert 'class="lead"' not in (output_dir / "index.html").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("page", ["index.html", "sobre-mi/index.html", "404.html"])
-def test_cv_is_one_tap_away(tmp_path, page):
-    """La portada, Sobre mí y la 404 llevan una tecla al CV, que está en el sitio."""
+def test_email_is_one_tap_away(tmp_path, page):
+    """La portada, Sobre mí y la 404 llevan una tecla que abre un correo."""
     output_dir = tmp_path / "dist"
     build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     html = (output_dir / page).read_text(encoding="utf-8")
-    assert f'<a class="key" href="{CV_URL}">CV en PDF</a>' in html
+    assert re.search(r'<a class="key" href="mailto:[^"@]+@[^"@]+">Correo</a>', html)
+
+
+@pytest.mark.parametrize(
+    ("page", "key_class"),
+    [
+        ("index.html", "key main"),
+        ("sobre-mi/index.html", "key main"),
+        ("404.html", "key"),
+    ],
+)
+def test_cv_is_one_tap_away(tmp_path, page, key_class):
+    """El CV es la tecla azul de la portada y Sobre mí; la 404 también lo lleva."""
+    output_dir = tmp_path / "dist"
+    build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    html = (output_dir / page).read_text(encoding="utf-8")
+    assert f'<a class="{key_class}" href="{CV_URL}">CV en PDF</a>' in html
     assert (output_dir / CV_URL.lstrip("/")).read_bytes().startswith(b"%PDF-")
 
 

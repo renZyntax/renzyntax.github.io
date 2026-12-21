@@ -236,6 +236,11 @@ main {
   color: var(--muted);
 }
 
+/* La frase de la portada: qué hace y qué busca. */
+.place + .lead {
+  margin-top: 24px;
+}
+
 /* Los enlaces, como teclas que se hunden al pulsarlas. */
 .keys {
   display: flex;

@@ -84,7 +84,8 @@ def test_not_found_page_asks_own_files_from_root(tmp_path):
     urls = HTML_URL.findall(html)
     assert urls
     for url in urls:
-        if url.startswith("https://"):
+        # Los enlaces a otros sitios y el correo no son archivos del sitio.
+        if url.startswith(("https://", "mailto:")):
             continue
         assert url.startswith("/"), f"{url} no empieza en «/»"
         assert not url.startswith("//"), f"{url} apunta a otro sitio sin https"

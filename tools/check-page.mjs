@@ -760,6 +760,10 @@ try {
         } catch (error) {
           badLinks.push(`${raw}: error al pedirlo (${error.message})`);
         }
+      } else if (parsed.protocol === "mailto:") {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parsed.pathname)) {
+          badLinks.push(`${raw}: no lleva una dirección de correo completa`);
+        }
       } else if (parsed.protocol !== "https:") {
         badLinks.push(`${raw}: protocolo ${parsed.protocol} no permitido`);
       }
