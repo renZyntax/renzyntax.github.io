@@ -6,8 +6,8 @@ También lee cada certificado de content/certificates/ como Certificate, una dat
 que dice qué datos lleva (nombre, quién lo emite, fecha y enlace https) y cómo se
 revisan, y las páginas en Markdown de content/pages/ como Page, en el orden de
 PAGE_SLUGS. En las dos carpetas se salta los archivos que empiezan con «_».
-Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
-a la raíz del sitio: static/fonts/ queda en /fonts/.
+Lo de static/ (letras, estilos, modelos, el CV en PDF) se copia tal cual a la raíz del
+sitio: static/fonts/ queda en /fonts/.
 Todas las páginas heredan de templates/base.html. Además de la portada (index.html)
 y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub Pages
 muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la

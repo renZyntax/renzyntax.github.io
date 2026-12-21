@@ -61,7 +61,7 @@ sigue en pie.
 | `build_site.py` | Revisa `content/` y `templates/`, lee los certificados y las páginas como dataclasses, arma el HTML con Jinja2 y escribe `dist/` |
 | `content/` | Los datos y los textos: `profile.toml` (nombre, rol, ciudad y enlaces), `certificates/`, con un TOML por certificado, `pages/`, con un Markdown por página, y `descriptions.toml`, con lo que dice cada página en Google y al pegar su enlace |
 | `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404, `/cuarto/`, la tarjeta (`card.html`) y `page.html`, que heredan de ella; `sobre-mi.html`, que hereda de `page.html`, y `partials/`, con los dibujos, que se suman con `{% include %}` |
-| `static/` | Lo que se copia tal cual: estilos, letras, ícono, la tarjeta, JavaScript, modelos y Three.js |
+| `static/` | Lo que se copia tal cual: estilos, letras, ícono, la tarjeta, el CV en PDF, JavaScript, modelos y Three.js |
 | `build_card.py` | Arma la tarjeta: abre `card.html` en un navegador sin ventana y guarda la captura en `static/tarjeta.png` |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
@@ -219,6 +219,8 @@ Cada regla tiene una revisión que falla si se rompe:
   ninguna repite el título ni la descripción de otra (`test_previews.py`).
 - La tarjeta mide 1200 × 630, pesa menos de 600 KB y dice lo mismo que `profile.toml`
   (`test_card.py`).
+- La portada, Sobre mí y la 404 llevan al CV, y ningún PDF del sitio tiene un número de
+  celular (`test_build_site.py`; lo segundo se salta donde no hay `pdftotext`).
 - El script de Stella va solo en las páginas con dos secciones o más; en las demás no hay
   adónde saltar (`test_pages.py`).
 - Stella llega a la última línea al bajar y vuelve a la primera al subir. Mira hacia
@@ -298,6 +300,8 @@ y peso, y deja capturas para mirarlas.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
 - La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero
   no en `card.html`, los estilos, las letras o el dibujo.
+- El CV se arma fuera de este repo y se copia a mano a `static/cv/`: ninguna prueba
+  nota si quedó viejo.
 - `tools/check-page.mjs` y las capturas corren solo en local, no en GitHub Actions.
 
 ## Convenciones

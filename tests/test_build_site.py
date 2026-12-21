@@ -3,10 +3,12 @@
 Comprueban que la portada se genera con los datos de content/profile.toml, que el
 sitio no se genera si queda un marcador [DATO: …], que static/ llega tal cual al
 sitio, que cada archivo propio que se pide existe, que la portada lleva su ícono de
-pestaña y que cada letra va con su licencia.
+pestaña, que el CV está a un toque y sin teléfono, y que cada letra va con su licencia.
 """
 
 import re
+import shutil
+import subprocess
 from xml.etree import ElementTree
 
 import pytest
@@ -37,6 +39,10 @@ url = "https://www.linkedin.com/in/ejemplo"
 # No toma los enlaces a otros sitios, las anclas («#…») ni las rutas «//…».
 HTML_LOCAL_URL = re.compile(r'(?:href|src)="(/(?!/)[^"#?]*)')
 CSS_LOCAL_URL = re.compile(r'url\("?(/(?!/)[^")#?]*)')
+
+CV_URL = "/cv/cv-renzo-diaz-desarrollador.pdf"
+# Un celular del Perú: nueve cifras que empiezan en 9, juntas o de tres en tres.
+MOBILE_NUMBER = re.compile(r"9\d{2}[ .-]?\d{3}[ .-]?\d{3}")
 
 
 def make_content_dir(tmp_path, profile_text):
@@ -167,6 +173,33 @@ def test_home_page_has_tab_icon(tmp_path):
     icon_text = icon_path.read_text(encoding="utf-8")
     for color in ("#011627", "#00ffff", "#f7be2c"):
         assert color in icon_text, f"falta el color {color} en el ícono"
+
+
+@pytest.mark.parametrize("page", ["index.html", "sobre-mi/index.html", "404.html"])
+def test_cv_is_one_tap_away(tmp_path, page):
+    """La portada, Sobre mí y la 404 llevan una tecla al CV, que está en el sitio."""
+    output_dir = tmp_path / "dist"
+    build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
+
+    html = (output_dir / page).read_text(encoding="utf-8")
+    assert f'<a class="key" href="{CV_URL}">CV en PDF</a>' in html
+    assert (output_dir / CV_URL.lstrip("/")).read_bytes().startswith(b"%PDF-")
+
+
+@pytest.mark.skipif(
+    shutil.which("pdftotext") is None, reason="falta pdftotext, de poppler"
+)
+def test_published_pdfs_have_no_mobile_number():
+    """Ningún PDF del sitio lleva un celular: el CV se publica sin teléfono."""
+    pdf_paths = sorted(STATIC_DIR.rglob("*.pdf"))
+
+    assert pdf_paths
+    for path in pdf_paths:
+        result = subprocess.run(
+            ["pdftotext", str(path), "-"], capture_output=True, text=True, check=True
+        )
+        assert result.stdout.strip(), f"{path.name}: no se pudo leer su texto"
+        assert not MOBILE_NUMBER.search(result.stdout), f"{path.name} lleva un celular"
 
 
 def test_each_font_has_its_license():

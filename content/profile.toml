@@ -11,3 +11,8 @@ url = "https://www.linkedin.com/in/renzoenriquediaz"
 [[links]]
 label = "GitHub"
 url = "https://github.com/renZyntax"
+
+# La copia sin teléfono. Está en static/cv/.
+[[links]]
+label = "CV en PDF"
+url = "/cv/cv-renzo-diaz-desarrollador.pdf"
