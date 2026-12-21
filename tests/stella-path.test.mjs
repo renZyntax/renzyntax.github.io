@@ -1,6 +1,7 @@
 // Pruebas del salto de Stella que corren con Node:  node --test "tests/*.test.mjs"
 // Comprueban los cálculos puros de static/js/stella-path.js: qué línea le toca según el
-// scroll, cuánto dura el salto, desde dónde empieza y por dónde va en el aire.
+// scroll, hacia dónde mira, cuánto dura el salto, desde dónde empieza y por dónde va
+// en el aire.
 // Los valores esperados se calcularon aparte, con Python.
 // Alturas y distancias en px; hacia abajo es positivo.
 
@@ -130,6 +131,20 @@ test("leapDuration: más lejos, más largo, entre 480 y 900 ms", () => {
   assert.equal(stellaPath.leapDuration(300, 0), 657);
   assert.equal(stellaPath.leapDuration(-300, 400), 738);
   assert.equal(stellaPath.leapDuration(0, -1200), 900);
+});
+
+test("leapFacing: mira hacia donde salta", () => {
+  assert.equal(stellaPath.leapFacing(-180, "left"), "right");
+  assert.equal(stellaPath.leapFacing(-180, "right"), "right");
+  assert.equal(stellaPath.leapFacing(180, "right"), "left");
+  assert.equal(stellaPath.leapFacing(180, "left"), "left");
+});
+
+test("leapFacing: si cae derecho, sigue mirando al mismo lado", () => {
+  for (const startX of [0, 0.4, -0.4]) {
+    assert.equal(stellaPath.leapFacing(startX, "right"), "right", `a ${startX} px`);
+    assert.equal(stellaPath.leapFacing(startX, "left"), "left", `a ${startX} px`);
+  }
 });
 
 test("visibleStart: si se ve desde dónde sale, no cambia", () => {

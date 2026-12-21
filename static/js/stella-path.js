@@ -46,6 +46,14 @@ export function pickLine(lines, height, current) {
   return target;
 }
 
+/** Hacia dónde mira Stella en el salto según su desplazamiento horizontal. */
+export function leapFacing(startX, facing) {
+  if (Math.abs(startX) < 1) {
+    return facing;
+  }
+  return startX < 0 ? "right" : "left";
+}
+
 /** Duración del salto en ms según la distancia recorrida. */
 export function leapDuration(distanceX, distanceY) {
   const distance = Math.hypot(distanceX, distanceY);

@@ -3,6 +3,7 @@
 
 import {
   leapDuration,
+  leapFacing,
   leapSteps,
   pickLine,
   readingHeight,
@@ -126,8 +127,8 @@ function initStella() {
         to.top,
         window.innerHeight,
       );
-      const goingRight = startX < 0;
-      const sign = goingRight ? 1 : -1;
+      const facing = leapFacing(startX, stella.dataset.facing ?? "left");
+      const sign = facing === "right" ? 1 : -1;
       const keyframes = leapSteps(startX, startY).map(
         ({ offset, x, y, pitch }) => ({
           offset,
@@ -135,11 +136,7 @@ function initStella() {
         }),
       );
 
-      if (goingRight) {
-        stella.dataset.facing = "right";
-      } else {
-        delete stella.dataset.facing;
-      }
+      stella.dataset.facing = facing;
       stella.dataset.pose = "leap";
 
       await stella.animate(keyframes, {
@@ -153,7 +150,6 @@ function initStella() {
         { duration: LAND_MS, easing: "ease-out" },
       ).finished;
 
-      delete stella.dataset.facing;
       stella.dataset.pose = "awake";
       scheduleSleep();
     } finally {

@@ -69,7 +69,7 @@ sigue en pie.
 | `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre y los dos fondos |
 | `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
 | `static/js/stella.js` | El salto de Stella en las páginas: mira el scroll, la cambia de línea y anima su dibujo |
-| `static/js/stella-path.js` | Cálculos puros del salto: qué línea le toca, cuánto dura y por dónde va |
+| `static/js/stella-path.js` | Cálculos puros del salto: qué línea le toca, hacia dónde mira, cuánto dura y por dónde va |
 | `tests/` | Pruebas de Python (pytest) y de JavaScript (`node --test`) |
 | `tools/check-page.mjs` | Revisa las páginas en un navegador sin ventana, en local |
 | `.github/workflows/publish.yml` | Revisa, prueba, arma y publica en cada push a `main` |
@@ -221,8 +221,9 @@ Cada regla tiene una revisión que falla si se rompe:
   (`test_card.py`).
 - El script de Stella va solo en las páginas con dos secciones o más; en las demás no hay
   adónde saltar (`test_pages.py`).
-- Stella llega a la última línea al bajar y vuelve a la primera al subir. Si el equipo
-  pide menos movimiento, sigue dormida (`tools/check-page.mjs`, en local).
+- Stella llega a la última línea al bajar y vuelve a la primera al subir. Mira hacia
+  donde salta y al caer no voltea. Si el equipo pide menos movimiento, sigue dormida
+  (`tools/check-page.mjs`, en local).
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
@@ -277,7 +278,8 @@ y peso, y deja capturas para mirarlas.
   llega a todas las líneas, también en las páginas cortas. Para que no vaya y venga en el
   borde de una línea hay 24 px de holgura. Esto se llama *histéresis* (hysteresis).
 - El salto dura entre 0.5 y 0.9 segundos, según la distancia, y pasa por detrás del texto.
-  A los 5 segundos quieta, Stella se vuelve a dormir.
+  Stella mira hacia donde salta y se queda mirando a ese lado; solo voltea si otro salto la
+  lleva al contrario. A los 5 segundos quieta, se vuelve a dormir.
 - Si no hay WebGL o los modelos no cargan, la página lo dice en un mensaje que los
   lectores de pantalla anuncian (`role="status"`).
 - El monitor dibuja la forma de `dwindle_split.py`, de mi repo

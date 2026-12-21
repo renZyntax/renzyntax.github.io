@@ -201,6 +201,25 @@ const STELLA_STATE = `(() => {
   };
 })()`;
 
+/* En cada cambio de pose compara hacia dónde mira Stella con hacia dónde fue su último
+   salto, y guarda las veces que no coinciden. Si cae derecho, debe seguir mirando igual. */
+const WATCH_TURNS = `(() => {
+  const stella = document.querySelector(".stella");
+  const body = stella.querySelector(".stella-body");
+  let expected = "left";
+  window.wrongTurns = [];
+  new MutationObserver(() => {
+    const { pose } = stella.dataset;
+    if (pose === "leap") {
+      const [start] = stella.getAnimations()[0].effect.getKeyframes();
+      const startX = new DOMMatrix(start.transform).e;
+      if (Math.abs(startX) >= 1) expected = startX < 0 ? "right" : "left";
+    }
+    const facing = getComputedStyle(body).scale.startsWith("-1") ? "right" : "left";
+    if (facing !== expected) window.wrongTurns.push(pose + " hacia " + facing);
+  }).observe(stella, { attributes: true, attributeFilter: ["data-pose"] });
+})()`;
+
 // Baja por pasos desde arriba, como un lector: de un solo brinco, Stella no despierta antes.
 const SCROLL_DOWN = `(async () => {
   const end = document.documentElement.scrollHeight - innerHeight;
@@ -965,6 +984,7 @@ try {
     );
 
     await setReducedMotion("no-preference");
+    await evaluate(WATCH_TURNS);
     const lastLine = start.canScroll ? start.lineCount - 1 : 0;
     await evaluate(SCROLL_DOWN);
     const below = await waitForStella(stella => isResting(stella, lastLine));
@@ -981,6 +1001,15 @@ try {
       isResting(above, 0),
       describeStella(above),
     );
+
+    if (lastLine > 0) {
+      const wrongTurns = await evaluate("window.wrongTurns");
+      check(
+        `${label}: Stella mira hacia donde salta y al caer no voltea`,
+        wrongTurns.length === 0,
+        wrongTurns.join(", "),
+      );
+    }
 
     if (!hasCheckedSleep && lastLine > 0) {
       hasCheckedSleep = true;
