@@ -541,38 +541,96 @@ main {
   stroke-linecap: round;
 }
 
-/* El dibujo de Stella. Van después de .k, porque .k pone fill: none. */
-.gs {
-  fill: var(--gray);
+/* El dibujo de Stella: ploma y moteada, con su antifaz, las orejas de filo negro y los
+   ojos oliva. Las pecas son líneas punteadas. Van después de .k, que pone fill: none. */
+.stella {
+  --skin: #958e90;
+  --skin-far: #6d6668;
+  --skin-light: #bdb5b7;
+  --fold: #645d5f;
+  --rim: #2f2b2d;
+  --ear: #c49c86;
+  --iris: #d3da97;
+  overflow: visible;
 }
 
-.gd {
-  fill: var(--wire);
+.stella .skin {
+  fill: var(--skin);
 }
 
-.gi {
-  fill: #d4d8dd;
+.stella .far,
+.stella .mask {
+  fill: var(--skin-far);
 }
 
-.fn {
+.stella .pad {
+  fill: var(--skin-light);
+}
+
+.stella .rim {
+  fill: var(--rim);
+}
+
+.stella .ear {
+  fill: var(--ear);
+}
+
+.stella .iris {
+  fill: var(--iris);
+}
+
+.stella .spot1,
+.stella .spot2,
+.stella .spot3,
+.stella .fold,
+.stella .mouth,
+.stella .lid {
   fill: none;
+  stroke: var(--skin-light);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stella .spot1 {
+  stroke-width: 1.5;
+  stroke-dasharray: 0.1 3.4 0.9 4.6 0.1 5.2;
+}
+
+.stella .spot2 {
+  stroke-width: 2.4;
+  stroke-dasharray: 0.1 4.8 1.4 6.2 0.1 3.9 0.7 7;
+}
+
+.stella .spot3 {
+  stroke-width: 3.6;
+  stroke-dasharray: 1.2 6.8 0.1 5.2 2.6 8.2 0.1 6.4;
+}
+
+.stella .fold {
+  stroke: var(--fold);
+  stroke-width: 1.4;
+}
+
+.stella .mouth {
   stroke: var(--ink);
-  stroke-width: 1.8;
-  stroke-linecap: round;
+  stroke-width: 1.7;
 }
 
-.co {
-  fill: none;
+.stella .lid {
   stroke: var(--ink);
-  stroke-width: 9;
-  stroke-linecap: round;
+  stroke-width: 2.2;
 }
 
-.ci {
-  fill: none;
-  stroke: var(--gray);
-  stroke-width: 4;
-  stroke-linecap: round;
+/* Las poses: solo se ve la que diga data-pose. */
+.stella-body > g {
+  display: none;
+}
+
+.stella[data-pose="sleep"] .pose-sleep,
+.stella[data-pose="awake"] .pose-awake,
+.stella[data-pose="leap"] .pose-leap,
+.stella[data-pose="land"] .pose-land {
+  display: inline;
 }
 
 @media (prefers-reduced-motion: reduce) {
