@@ -1,0 +1,22 @@
+{% extends "page.html" %}
+
+{% block heading %}
+        <div class="hero about">
+          <div class="who">
+            <h1 class="name" id="title">{{ profile.name }}</h1>
+            <p class="role">{{ profile.role }}</p>
+          </div>
+          <div class="art" aria-hidden="true">
+            {% include "partials/drawing.html" %}
+          </div>
+          <div class="txt">
+            {{ page.lead }}
+            <ul class="keys">
+              {%- for link in profile.links %}
+              <li><a class="key{% if loop.first %} main{% endif %}" href="{{ link.url }}">{{ link.label }}</a></li>
+              {%- endfor %}
+            </ul>
+            {{ page.intro }}
+          </div>
+        </div>
+{%- endblock %}

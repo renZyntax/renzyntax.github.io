@@ -72,8 +72,11 @@ body {
 }
 
 h1,
+h2,
+h3,
 p,
-ul {
+ul,
+ol {
   margin: 0;
 }
 
@@ -140,6 +143,74 @@ main {
   height: 11px;
   border-radius: 50%;
   background: var(--ink);
+}
+
+/* La X: 34 px a la vista y 44 px para el dedo, con ::after. */
+.x {
+  position: relative;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.x::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.x:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.x:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+/* El menú: su texto queda alineado con el de la página. En el celular se parte en dos filas. */
+.tabs {
+  border-bottom: var(--line);
+}
+
+.tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 clamp(10px, calc(5cqi - 10px), 46px);
+  list-style: none;
+}
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--ink);
+  font: 600 16px/1.2 var(--f-body);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  background: var(--yellow-t);
+}
+
+.tabs a[aria-current="page"] {
+  box-shadow: inset 0 -4px 0 var(--ink);
+}
+
+.tabs a:focus-visible {
+  outline-offset: -3px;
 }
 
 /* Portada: el nombre y las teclas primero; el dibujo, aparte. */
@@ -214,6 +285,122 @@ main {
   height: auto;
 }
 
+.head {
+  padding: clamp(20px, 5cqi, 56px);
+}
+
+/* Sobre mí: solo ella usa las áreas; la portada sigue con .hero sin ellas. */
+.hero.about {
+  grid-template-areas:
+    "who"
+    "art"
+    "txt";
+}
+
+.about .who {
+  grid-area: who;
+}
+
+.about .art {
+  grid-area: art;
+}
+
+.about .txt {
+  grid-area: txt;
+}
+
+.about .keys {
+  margin-block: 26px 30px;
+}
+
+/* Stella duerme sobre la línea y la cola le cuelga. */
+.sep {
+  position: relative;
+  height: 96px;
+}
+
+.sep::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 59px;
+  border-top: var(--line);
+}
+
+.sep svg {
+  position: absolute;
+  top: 0;
+  right: clamp(16px, 9%, 120px);
+  width: 160px;
+  height: 96px;
+}
+
+.sec {
+  display: grid;
+  gap: 18px 48px;
+  padding: clamp(20px, 5cqi, 56px);
+}
+
+.sec + .sec {
+  border-top: var(--line);
+}
+
+/* Con 36 px como máximo, «organicscience.pe» mide 280 y entra en la columna de 18rem sin partirse. */
+.sec h2 {
+  font: 800 clamp(28px, 4cqi, 36px)/1.05 var(--f-product);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.txt > * {
+  max-width: 40em;
+}
+
+.txt > * + * {
+  margin-top: 1em;
+}
+
+.txt h3 {
+  font: 800 22px/1.25 var(--f-product);
+}
+
+.txt > * + h3 {
+  margin-top: 32px;
+}
+
+.txt h3 + * {
+  margin-top: 4px;
+}
+
+.txt ul:not(.keys),
+.txt ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.2em;
+}
+
+.txt li::marker {
+  color: var(--muted);
+}
+
+.txt a:not(.key) {
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  font-size: clamp(19px, 2.2cqi, 21px);
+  line-height: 1.5;
+}
+
+.meta {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tags {
+  font-weight: 600;
+}
+
 @container (min-width: 760px) {
   .hero {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -222,6 +409,35 @@ main {
 
   .art svg {
     max-width: none;
+  }
+
+  .hero.about {
+    grid-template-areas:
+      "who art"
+      "txt art";
+    align-items: start;
+  }
+
+  .about .art {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+@container (min-width: 900px) {
+  .sec {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+
+  .sec h2 {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+
+  .sec .txt {
+    border-left: var(--line);
+    padding-left: 36px;
   }
 }
 
@@ -321,6 +537,40 @@ main {
 .plus {
   fill: none;
   stroke: var(--c, var(--green));
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* El dibujo de Stella. Van después de .k, porque .k pone fill: none. */
+.gs {
+  fill: var(--gray);
+}
+
+.gd {
+  fill: var(--wire);
+}
+
+.gi {
+  fill: #d4d8dd;
+}
+
+.fn {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.co {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.ci {
+  fill: none;
+  stroke: var(--gray);
   stroke-width: 4;
   stroke-linecap: round;
 }

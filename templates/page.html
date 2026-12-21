@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block meta %}
+  <meta name="color-scheme" content="light">
+{%- endblock %}
+
+{% block title %}{{ page.title }} · {{ profile.name }}{% endblock %}
+
+{% block body %}
+  <main class="band">
+    <div class="in">
+      <article class="win" aria-labelledby="title">
+        <div class="bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>cat · {{ page.slug }}</span>
+          <a class="x" href="/" aria-label="Cerrar y volver a la portada"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></a>
+        </div>
+        <nav class="tabs" aria-label="Páginas">
+          <ul>
+            {%- for item in pages %}
+            <li><a href="/{{ item.slug }}/"{% if item.slug == page.slug %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+            {%- endfor %}
+          </ul>
+        </nav>
+        {%- block heading %}
+        <header class="head txt">
+          <h1 class="name" id="title">{{ page.title }}</h1>
+          {{ page.lead }}{{ page.intro }}
+        </header>
+        {%- endblock %}
+        {%- if page.sections %}
+        <div class="sep" aria-hidden="true">
+          {% include "partials/stella.html" %}
+        </div>
+        {%- for section in page.sections %}
+        <section class="sec" aria-labelledby="section-{{ loop.index }}">
+          <h2 id="section-{{ loop.index }}">{{ section.title }}</h2>
+          <div class="txt">
+            {%- if section.certificate %}
+            <p class="meta">{{ section.certificate.issuer }} · <time datetime="{{ section.certificate.date.isoformat() }}">{{ section.certificate.date | long_date }}</time> · <a href="{{ section.certificate.url }}" aria-label="Ver el certificado de {{ section.certificate.name }}">Ver el certificado</a></p>
+            {%- endif %}
+            {{ section.body }}
+          </div>
+        </section>
+        {%- endfor %}
+        {%- endif %}
+      </article>
+    </div>
+  </main>
+{%- endblock %}

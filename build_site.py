@@ -4,25 +4,33 @@ Antes de escribir nada, revisa que no quede ningún dato por completar: si encue
 un marcador [DATO: …], se detiene y dice en qué archivo y en qué línea está.
 También lee cada certificado de content/certificates/ como Certificate, una dataclass
 que dice qué datos lleva (nombre, quién lo emite, fecha y enlace https) y cómo se
-revisan, y se salta los archivos que empiezan con «_», como la plantilla.
+revisan, y las páginas en Markdown de content/pages/ como Page, en el orden de
+PAGE_SLUGS. En las dos carpetas se salta los archivos que empiezan con «_».
 Lo de static/ (letras, estilos y, más adelante, el modelo y el CV) se copia tal cual
 a la raíz del sitio: static/fonts/ queda en /fonts/.
-Todas las páginas heredan de templates/base.html. Además de la portada (index.html),
-escribe 404.html, que GitHub Pages muestra en cualquier dirección del sitio que no
-existe, y cuarto/index.html, la página del cuarto en 3D, que todavía no enlaza ninguna
-otra.
+Todas las páginas heredan de templates/base.html. Además de la portada (index.html)
+y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub Pages
+muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la
+página del cuarto en 3D, que todavía no enlaza ninguna otra.
 """
 
 import datetime
 import shutil
 import sys
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NewType
 from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
+from markdown_it.renderer import RendererHTML
+from markdown_it.token import Token
+from markdown_it.utils import EnvType, OptionsDict
+from markupsafe import Markup
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -38,6 +46,32 @@ TEXT_SUFFIXES = {".html", ".md", ".toml"}
 # Lo que macOS deja en las carpetas y no debe publicarse.
 STATIC_IGNORED = shutil.ignore_patterns(".DS_Store")
 
+# El orden del menú y de la portada.
+PAGE_SLUGS = (
+    "sobre-mi",
+    "proyectos",
+    "certificados",
+    "habilidades",
+    "eventos",
+    "setup",
+)
+MONTH_NAMES = (
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+)
+# Con html=False, el HTML suelto en un Markdown se muestra como texto.
+MARKDOWN = MarkdownIt("commonmark", {"html": False})
+
 
 class MissingDataError(Exception):
     """Queda un dato marcado con [DATO: …] en el contenido o en las plantillas."""
@@ -45,6 +79,10 @@ class MissingDataError(Exception):
 
 class InvalidCertificateError(Exception):
     """Un certificado de content/certificates/ está incompleto o mal escrito."""
+
+
+class InvalidPageError(Exception):
+    """Una página de content/pages/ está mal escrita."""
 
 
 # Un enlace completo que empieza con https:// y lleva el sitio después.
@@ -59,6 +97,26 @@ class Certificate:
     issuer: str = field(metadata={"hint": "quién lo emite"})
     date: datetime.date = field(metadata={"hint": "la fecha, sin comillas: AAAA-MM-DD"})
     url: HttpsUrl = field(metadata={"hint": "el enlace para comprobarlo, con https://"})
+
+
+@dataclass(frozen=True)
+class Section:
+    """Una sección de una página (un «## » del Markdown o un certificado)."""
+
+    title: str
+    body: Markup
+    certificate: Certificate | None = None
+
+
+@dataclass(frozen=True)
+class Page:
+    """Una página del portafolio leída desde content/pages/."""
+
+    slug: str
+    title: str
+    lead: Markup
+    intro: Markup
+    sections: tuple[Section, ...]
 
 
 def find_placeholders(directories: list[Path]) -> list[str]:
@@ -153,10 +211,215 @@ def read_collection[T: DataclassInstance](
     return items, problems
 
 
-def find_certificate_problems(content_dir: Path) -> list[str]:
-    """Devuelve «archivo: problema» por cada certificado incompleto o mal escrito."""
-    _, problems = read_collection(content_dir, "certificates", Certificate)
-    return problems
+def _plain_text(token: Token) -> str:
+    """Devuelve el texto de un token inline sin formato."""
+    if not token.children:
+        return ""
+    return "".join(child.content for child in token.children)
+
+
+def _is_heading(token: Token, tag: str) -> bool:
+    """Indica si el token abre un título del nivel dado (h1, h2, h3...)."""
+    return token.type == "heading_open" and token.tag == tag
+
+
+def _render_text(
+    _renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    _options: OptionsDict,
+    _env: EnvType,
+) -> str:
+    """Escapa un texto; el de un enlace puede partirse después de cada «/»."""
+    text = escapeHtml(tokens[index].content)
+    if index > 0 and tokens[index - 1].type == "link_open":
+        return text.replace("/", "/<wbr/>")
+    return text
+
+
+MARKDOWN.add_render_rule("text", _render_text)
+
+
+def _render_tokens(tokens: list[Token]) -> Markup:
+    """Convierte tokens de Markdown en HTML listo para las plantillas."""
+    return Markup(MARKDOWN.renderer.render(tokens, MARKDOWN.options, {}))
+
+
+def _is_after_heading(tokens: list[Token], index: int) -> bool:
+    """Indica si el bloque en index va justo después del ## o de un ###."""
+    if index == 0:
+        return True
+    previous = tokens[index - 1]
+    return previous.type == "heading_close" and previous.tag == "h3"
+
+
+def _classify_section_paragraphs(tokens: list[Token]) -> None:
+    """Marca con clase meta o tags los párrafos con « · » de una sección."""
+    for index, token in enumerate(tokens):
+        if token.type != "paragraph_open" or token.level != 0:
+            continue
+        inline = tokens[index + 1]
+        if " · " not in inline.content:
+            continue
+        if _is_after_heading(tokens, index):
+            token.attrSet("class", "meta")
+        elif index + 3 == len(tokens):
+            token.attrSet("class", "tags")
+
+
+def parse_page(slug: str, text: str) -> Page:
+    """Lee una página en Markdown y separa título, lead, introducción y secciones."""
+    tokens = MARKDOWN.parse(text)
+    if not tokens or not _is_heading(tokens[0], "h1"):
+        raise InvalidPageError("la primera línea debe ser el título: «# Título»")
+
+    title = _plain_text(tokens[1])
+    if not title.strip():
+        raise InvalidPageError("la primera línea debe ser el título: «# Título»")
+
+    body_tokens = tokens[3:]
+    if any(_is_heading(token, "h1") for token in body_tokens):
+        raise InvalidPageError(
+            "lleva más de un «# Título»; las secciones van con «## »"
+        )
+    if not body_tokens:
+        raise InvalidPageError("no tiene contenido debajo del título")
+
+    section_starts = [
+        index
+        for index, token in enumerate(body_tokens)
+        if _is_heading(token, "h2") and token.level == 0
+    ]
+    preamble_end = section_starts[0] if section_starts else len(body_tokens)
+    preamble = body_tokens[:preamble_end]
+
+    if preamble and preamble[0].type == "paragraph_open":
+        preamble[0].attrSet("class", "lead")
+        lead = _render_tokens(preamble[:3])
+        intro = _render_tokens(preamble[3:])
+    else:
+        lead = Markup("")
+        intro = _render_tokens(preamble)
+
+    boundaries = [*section_starts, len(body_tokens)]
+    sections: list[Section] = []
+    for start, end in zip(section_starts, boundaries[1:], strict=True):
+        section_title = _plain_text(body_tokens[start + 1])
+        section_tokens = body_tokens[start + 3 : end]
+        _classify_section_paragraphs(section_tokens)
+        sections.append(Section(section_title, _render_tokens(section_tokens)))
+
+    return Page(
+        slug=slug,
+        title=title,
+        lead=lead,
+        intro=intro,
+        sections=tuple(sections),
+    )
+
+
+def _check_certificates_page(
+    relative_path: Path,
+    page: Page,
+    certificates: list[Certificate],
+) -> list[str]:
+    """Revisa que certificados.md tenga certificados y cada sección exista en ellos."""
+    if not certificates:
+        return [f"{relative_path}: no hay ningún certificado en content/certificates/"]
+    names = {certificate.name for certificate in certificates}
+    suffix = "no tiene su certificado en content/certificates/"
+    return [
+        f"{relative_path}: «{section.title}» {suffix}"
+        for section in page.sections
+        if section.title not in names
+    ]
+
+
+def _build_certificates_page(
+    certificates: list[Certificate],
+    existing: Page | None,
+) -> Page:
+    """Arma la página de Certificados, del más nuevo al más antiguo."""
+    source_sections = existing.sections if existing is not None else ()
+    bodies = {section.title: section.body for section in source_sections}
+    ordered = sorted(
+        certificates,
+        key=lambda certificate: certificate.date,
+        reverse=True,
+    )
+    sections = tuple(
+        Section(
+            title=certificate.name,
+            body=bodies.get(certificate.name, Markup("")),
+            certificate=certificate,
+        )
+        for certificate in ordered
+    )
+    return Page(
+        slug="certificados",
+        title=existing.title if existing is not None else "Certificados",
+        lead=existing.lead if existing is not None else Markup(""),
+        intro=existing.intro if existing is not None else Markup(""),
+        sections=sections,
+    )
+
+
+def read_pages(
+    content_dir: Path,
+    certificates: list[Certificate],
+) -> tuple[list[Page], list[str]]:
+    """Lee content/pages/*.md en el orden de PAGE_SLUGS y revisa cada página."""
+    pages_dir = content_dir / "pages"
+    paths: list[Path] = sorted(pages_dir.glob("*.md")) if pages_dir.is_dir() else []
+
+    pages_by_slug: dict[str, Page] = {}
+    problems: list[str] = []
+    certificates_failed = False
+
+    for path in paths:
+        if not path.is_file() or path.name.startswith("_"):
+            continue
+        relative_path = path.relative_to(content_dir.parent)
+        slug = path.stem
+        if slug not in PAGE_SLUGS:
+            allowed = ", ".join(PAGE_SLUGS)
+            problems.append(f"{relative_path}: no es una página del sitio ({allowed})")
+            continue
+
+        try:
+            page = parse_page(slug, path.read_text(encoding="utf-8"))
+        except InvalidPageError as error:
+            problems.append(f"{relative_path}: {error}")
+            if slug == "certificados":
+                certificates_failed = True
+            continue
+
+        if slug == "certificados":
+            certificate_problems = _check_certificates_page(
+                relative_path,
+                page,
+                certificates,
+            )
+            if certificate_problems:
+                problems.extend(certificate_problems)
+                certificates_failed = True
+                continue
+
+        pages_by_slug[slug] = page
+
+    if certificates and not certificates_failed:
+        pages_by_slug["certificados"] = _build_certificates_page(
+            certificates,
+            pages_by_slug.get("certificados"),
+        )
+
+    pages = [pages_by_slug[slug] for slug in PAGE_SLUGS if slug in pages_by_slug]
+    return pages, problems
+
+
+def format_long_date(date: datetime.date) -> str:
+    """Devuelve la fecha en español, sin ceros: «12 de julio de 2026»."""
+    return f"{date.day} de {MONTH_NAMES[date.month - 1]} de {date.year}"
 
 
 def load_profile(content_dir: Path) -> dict[str, Any]:
@@ -176,11 +439,20 @@ def build_site(
             + "\n".join(placeholders)
         )
 
-    certificate_problems = find_certificate_problems(content_dir)
+    certificates, certificate_problems = read_collection(
+        content_dir, "certificates", Certificate
+    )
     if certificate_problems:
         raise InvalidCertificateError(
             "El sitio no se generó: hay certificados incompletos o mal escritos.\n"
             + "\n".join(certificate_problems)
+        )
+
+    pages, page_problems = read_pages(content_dir, certificates)
+    if page_problems:
+        raise InvalidPageError(
+            "El sitio no se generó: hay páginas mal escritas.\n"
+            + "\n".join(page_problems)
         )
 
     # autoescape: un «<» o un «&» en los datos se muestra como texto, no como HTML.
@@ -191,10 +463,19 @@ def build_site(
         autoescape=select_autoescape(),
         undefined=StrictUndefined,
     )
+    environment.filters["long_date"] = format_long_date
     profile = load_profile(content_dir)
-    home_page = environment.get_template("index.html").render(profile=profile)
+    home_page = environment.get_template("index.html").render(
+        profile=profile, pages=pages
+    )
     not_found_page = environment.get_template("404.html").render(profile=profile)
     room_page = environment.get_template("cuarto.html").render(profile=profile)
+    rendered_pages: dict[str, str] = {}
+    for page in pages:
+        template = environment.select_template([f"{page.slug}.html", "page.html"])
+        rendered_pages[page.slug] = template.render(
+            profile=profile, pages=pages, page=page
+        )
 
     # Se borra lo generado antes para que no se publique una página que ya no existe.
     if output_dir.exists():
@@ -208,13 +489,17 @@ def build_site(
     room_dir = output_dir / "cuarto"
     room_dir.mkdir(parents=True, exist_ok=True)
     (room_dir / "index.html").write_text(room_page, encoding="utf-8")
+    for slug, html in rendered_pages.items():
+        page_dir = output_dir / slug
+        page_dir.mkdir(parents=True, exist_ok=True)
+        (page_dir / "index.html").write_text(html, encoding="utf-8")
 
 
 def main() -> int:
-    """Genera el sitio; devuelve 1 si falta un dato o hay un certificado mal escrito."""
+    """Genera el sitio; devuelve 1 si faltan datos o hay certificados o páginas mal."""
     try:
         build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, OUTPUT_DIR)
-    except (MissingDataError, InvalidCertificateError) as error:
+    except (MissingDataError, InvalidCertificateError, InvalidPageError) as error:
         print(error, file=sys.stderr)
         return 1
     print(f"Sitio generado en {OUTPUT_DIR.relative_to(ROOT_DIR)}/")

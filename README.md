@@ -2,11 +2,12 @@
 
 Mi portafolio, publicado en https://renzyntax.github.io.
 
-`build_site.py` arma las páginas con Python, a partir de los datos de `content/` y las
-plantillas de `templates/`, y copia tal cual lo de `static/`, como las letras. En cada
-push a `main`, GitHub Actions corre `ruff`, `mypy`, `pytest` y las pruebas de
-JavaScript con Node, genera el sitio y lo publica en GitHub Pages. Si algo falla, o si
-queda un dato marcado como `[DATO: …]`, no se publica y sigue la versión anterior.
+`build_site.py` arma las páginas con Python, a partir de los datos y los textos de
+`content/` y las plantillas de `templates/`, y copia tal cual lo de `static/`, como las
+letras. En cada push a `main`, GitHub Actions corre `ruff`, `mypy`, `pytest` y las
+pruebas de JavaScript con Node, genera el sitio y lo publica en GitHub Pages. Si algo
+falla, o si queda un dato marcado como `[DATO: …]`, no se publica y sigue la versión
+anterior.
 
 Las piezas, el recorrido de los datos y las decisiones están en
 [ARCHITECTURE.md](ARCHITECTURE.md).

@@ -14,10 +14,11 @@ from build_site import (
     CONTENT_DIR,
     STATIC_DIR,
     TEMPLATES_DIR,
+    Certificate,
     InvalidCertificateError,
     build_site,
-    find_certificate_problems,
     main,
+    read_collection,
 )
 
 # Un certificado completo e inventado: solo existe en estas pruebas.
@@ -49,6 +50,12 @@ def make_content_dir(tmp_path, certificates):
     for file_name, text in certificates.items():
         (certificates_dir / file_name).write_text(text, encoding="utf-8")
     return content_dir
+
+
+def find_certificate_problems(content_dir):
+    """Devuelve «archivo: problema» por cada certificado mal escrito."""
+    _, problems = read_collection(content_dir, "certificates", Certificate)
+    return problems
 
 
 def with_line(field, new_line):

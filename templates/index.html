@@ -26,6 +26,15 @@
               <li><a class="key{% if loop.first %} main{% endif %}" href="{{ link.url }}">{{ link.label }}</a></li>
               {%- endfor %}
             </ul>
+            {%- if pages %}
+            <nav aria-label="Páginas">
+              <ul class="keys">
+                {%- for page in pages %}
+                <li><a class="key" href="/{{ page.slug }}/">{{ page.title }}</a></li>
+                {%- endfor %}
+              </ul>
+            </nav>
+            {%- endif %}
           </div>
           <!-- Solo adorna: los lectores de pantalla lo saltan. -->
           <div class="art" aria-hidden="true">
