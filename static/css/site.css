@@ -613,7 +613,7 @@ main {
 
 .stella .mouth {
   stroke: var(--ink);
-  stroke-width: 1.7;
+  stroke-width: 1.5;
 }
 
 .stella .lid {
