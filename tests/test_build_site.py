@@ -3,13 +3,11 @@
 Comprueban que la portada se genera con los datos de content/profile.toml, que el
 sitio no se genera si queda un marcador [DATO: …], que static/ llega tal cual al
 sitio, que cada archivo propio que se pide existe, que la portada lleva su ícono de
-pestaña, que dice qué hace y qué busca, que el CV y el correo están a un toque, que el
-CV va sin teléfono y que cada letra va con su licencia.
+pestaña, que dice qué hace y qué busca, que el correo está a un toque, que el sitio no
+ofrece ningún PDF y que cada letra va con su licencia.
 """
 
 import re
-import shutil
-import subprocess
 from xml.etree import ElementTree
 
 import pytest
@@ -40,10 +38,6 @@ url = "https://www.linkedin.com/in/ejemplo"
 # No toma los enlaces a otros sitios, las anclas («#…») ni las rutas «//…».
 HTML_LOCAL_URL = re.compile(r'(?:href|src)="(/(?!/)[^"#?]*)')
 CSS_LOCAL_URL = re.compile(r'url\("?(/(?!/)[^")#?]*)')
-
-CV_URL = "/cv/cv-renzo-diaz-desarrollador.pdf"
-# Un celular del Perú: nueve cifras que empiezan en 9, juntas o de tres en tres.
-MOBILE_NUMBER = re.compile(r"9\d{2}[ .-]?\d{3}[ .-]?\d{3}")
 
 
 def make_content_dir(tmp_path, profile_text):
@@ -208,38 +202,23 @@ def test_email_is_one_tap_away(tmp_path, page):
     assert re.search(r'<a class="key" href="mailto:[^"@]+@[^"@]+">Correo</a>', html)
 
 
-@pytest.mark.parametrize(
-    ("page", "key_class"),
-    [
-        ("index.html", "key main"),
-        ("sobre-mi/index.html", "key main"),
-        ("404.html", "key"),
-    ],
-)
-def test_cv_is_one_tap_away(tmp_path, page, key_class):
-    """El CV es la tecla azul de la portada y Sobre mí; la 404 también lo lleva."""
+def test_site_offers_no_pdf(tmp_path):
+    """El sitio no lleva ningún PDF ni lo enlaza: el CV no se descarga desde aquí."""
     output_dir = tmp_path / "dist"
     build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
-    html = (output_dir / page).read_text(encoding="utf-8")
-    assert f'<a class="{key_class}" href="{CV_URL}">CV en PDF</a>' in html
-    assert (output_dir / CV_URL.lstrip("/")).read_bytes().startswith(b"%PDF-")
-
-
-@pytest.mark.skipif(
-    shutil.which("pdftotext") is None, reason="falta pdftotext, de poppler"
-)
-def test_published_pdfs_have_no_mobile_number():
-    """Ningún PDF del sitio lleva un celular: el CV se publica sin teléfono."""
-    pdf_paths = sorted(STATIC_DIR.rglob("*.pdf"))
-
-    assert pdf_paths
-    for path in pdf_paths:
-        result = subprocess.run(
-            ["pdftotext", str(path), "-"], capture_output=True, text=True, check=True
-        )
-        assert result.stdout.strip(), f"{path.name}: no se pudo leer su texto"
-        assert not MOBILE_NUMBER.search(result.stdout), f"{path.name} lleva un celular"
+    pdf_names = [
+        path.relative_to(output_dir).as_posix()
+        for path in output_dir.rglob("*")
+        if path.suffix.lower() == ".pdf"
+    ]
+    assert pdf_names == []
+    html_paths = sorted(output_dir.rglob("*.html"))
+    assert html_paths
+    for path in html_paths:
+        html = path.read_text(encoding="utf-8").lower()
+        name = path.relative_to(output_dir)
+        assert ".pdf" not in html, f"{name} enlaza un PDF"
 
 
 def test_each_font_has_its_license():

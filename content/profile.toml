@@ -6,11 +6,6 @@ location = "Lima, Perú"
 summary = "Trabajo con Python y busco un puesto de backend o automatización, remoto o en Lima."
 
 # Los enlaces salen como teclas, en este orden; el primero es la tecla azul.
-# El CV es la copia sin teléfono. Está en static/cv/.
-[[links]]
-label = "CV en PDF"
-url = "/cv/cv-renzo-diaz-desarrollador.pdf"
-
 [[links]]
 label = "LinkedIn"
 url = "https://www.linkedin.com/in/renzoenriquediaz"
