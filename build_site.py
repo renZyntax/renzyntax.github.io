@@ -12,6 +12,10 @@ Todas las páginas heredan de templates/base.html. Además de la portada (index.
 y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub Pages
 muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la
 página del cuarto en 3D, que todavía no enlaza ninguna otra.
+La portada y cada página llevan en el <head> la vista previa que muestran Google,
+LinkedIn y WhatsApp: la descripción sale de content/descriptions.toml (read_descriptions
+la revisa y, si falta una o está mal, el sitio no se genera) y la imagen es la tarjeta
+de static/tarjeta.png, que arma build_card.py. La 404 y /cuarto/ no la llevan.
 """
 
 import datetime
@@ -40,6 +44,10 @@ CONTENT_DIR = ROOT_DIR / "content"
 TEMPLATES_DIR = ROOT_DIR / "templates"
 STATIC_DIR = ROOT_DIR / "static"
 OUTPUT_DIR = ROOT_DIR / "dist"
+
+# La dirección del sitio, sin «/» al final. Se cambia aquí cuando el sitio tenga su
+# propio dominio.
+SITE_URL = "https://renzyntax.github.io"
 
 PLACEHOLDER_MARK = "[DATO:"
 TEXT_SUFFIXES = {".html", ".md", ".toml"}
@@ -85,6 +93,10 @@ class InvalidPageError(Exception):
     """Una página de content/pages/ está mal escrita."""
 
 
+class InvalidDescriptionError(Exception):
+    """Una descripción de content/descriptions.toml falta o está mal escrita."""
+
+
 # Un enlace completo que empieza con https:// y lleva el sitio después.
 HttpsUrl = NewType("HttpsUrl", str)
 
@@ -117,6 +129,16 @@ class Page:
     lead: Markup
     intro: Markup
     sections: tuple[Section, ...]
+
+
+@dataclass(frozen=True)
+class Preview:
+    """Lo que muestran Google, LinkedIn y WhatsApp de una página."""
+
+    url: str
+    image_url: str
+    image_alt: str
+    description: str | None
 
 
 def find_placeholders(directories: list[Path]) -> list[str]:
@@ -428,6 +450,66 @@ def load_profile(content_dir: Path) -> dict[str, Any]:
         return tomllib.load(profile_file)
 
 
+def describe_card(profile: dict[str, Any]) -> str:
+    """Devuelve el texto de la tarjeta: «nombre · rol · ciudad»."""
+    return f"{profile['name']} · {profile['role']} · {profile['location']}"
+
+
+def make_environment(templates_dir: Path) -> Environment:
+    """Crea el entorno de Jinja2 con el que se arman las plantillas."""
+    # autoescape: un «<» o un «&» en los datos se muestra como texto, no como HTML.
+    # StrictUndefined: si la plantilla pide un dato que no existe, falla en vez de
+    # dejar el espacio en blanco.
+    environment = Environment(
+        loader=FileSystemLoader(templates_dir),
+        autoescape=select_autoescape(),
+        undefined=StrictUndefined,
+    )
+    environment.filters["long_date"] = format_long_date
+    return environment
+
+
+def read_descriptions(
+    content_dir: Path, slugs: Sequence[str]
+) -> tuple[dict[str, str], list[str]]:
+    """Lee content/descriptions.toml y devuelve las descripciones de slugs.
+
+    Devuelve también un problema por cada nombre que no es una página del sitio y
+    por cada página de slugs cuya descripción falta o no es texto.
+    """
+    path = content_dir / "descriptions.toml"
+    if not path.is_file():
+        return {}, []
+
+    relative_path = path.relative_to(content_dir.parent)
+    try:
+        with path.open("rb") as descriptions_file:
+            data = tomllib.load(descriptions_file)
+    except tomllib.TOMLDecodeError as error:
+        return {}, [f"{relative_path}: no se pudo leer: {error}"]
+
+    known = ("inicio", *PAGE_SLUGS)
+    allowed = ", ".join(known)
+    problems = [
+        f"{relative_path}: «{name}» no es una página del sitio ({allowed})"
+        for name in data
+        if name not in known
+    ]
+    descriptions: dict[str, str] = {}
+    for slug in slugs:
+        value = data.get(slug)
+        if slug not in data or (isinstance(value, str) and not value.strip()):
+            problems.append(f"{relative_path}: falta la descripción de «{slug}»")
+        elif not isinstance(value, str):
+            problems.append(
+                f"{relative_path}: la descripción de «{slug}» "
+                "debe ser texto entre comillas"
+            )
+        else:
+            descriptions[slug] = value.strip()
+    return descriptions, problems
+
+
 def build_site(
     content_dir: Path, templates_dir: Path, static_dir: Path, output_dir: Path
 ) -> None:
@@ -455,26 +537,41 @@ def build_site(
             + "\n".join(page_problems)
         )
 
-    # autoescape: un «<» o un «&» en los datos se muestra como texto, no como HTML.
-    # StrictUndefined: si la plantilla pide un dato que no existe, falla en vez de
-    # dejar el espacio en blanco.
-    environment = Environment(
-        loader=FileSystemLoader(templates_dir),
-        autoescape=select_autoescape(),
-        undefined=StrictUndefined,
+    descriptions, description_problems = read_descriptions(
+        content_dir, ["inicio", *(page.slug for page in pages)]
     )
-    environment.filters["long_date"] = format_long_date
+    if description_problems:
+        raise InvalidDescriptionError(
+            "El sitio no se generó: hay descripciones que faltan o están mal "
+            "escritas.\n" + "\n".join(description_problems)
+        )
+
+    environment = make_environment(templates_dir)
     profile = load_profile(content_dir)
+    image_url = f"{SITE_URL}/tarjeta.png"
+    image_alt = describe_card(profile)
+    home_preview = Preview(
+        url=f"{SITE_URL}/",
+        image_url=image_url,
+        image_alt=image_alt,
+        description=descriptions.get("inicio"),
+    )
     home_page = environment.get_template("index.html").render(
-        profile=profile, pages=pages
+        profile=profile, pages=pages, preview=home_preview
     )
     not_found_page = environment.get_template("404.html").render(profile=profile)
     room_page = environment.get_template("cuarto.html").render(profile=profile)
     rendered_pages: dict[str, str] = {}
     for page in pages:
         template = environment.select_template([f"{page.slug}.html", "page.html"])
+        page_preview = Preview(
+            url=f"{SITE_URL}/{page.slug}/",
+            image_url=image_url,
+            image_alt=image_alt,
+            description=descriptions.get(page.slug),
+        )
         rendered_pages[page.slug] = template.render(
-            profile=profile, pages=pages, page=page
+            profile=profile, pages=pages, page=page, preview=page_preview
         )
 
     # Se borra lo generado antes para que no se publique una página que ya no existe.
@@ -496,10 +593,18 @@ def build_site(
 
 
 def main() -> int:
-    """Genera el sitio; devuelve 1 si faltan datos o hay certificados o páginas mal."""
+    """Genera el sitio; devuelve 1 si faltan datos o hay algo mal escrito.
+
+    Lo mal escrito puede ser un certificado, una página o una descripción.
+    """
     try:
         build_site(CONTENT_DIR, TEMPLATES_DIR, STATIC_DIR, OUTPUT_DIR)
-    except (MissingDataError, InvalidCertificateError, InvalidPageError) as error:
+    except (
+        MissingDataError,
+        InvalidCertificateError,
+        InvalidPageError,
+        InvalidDescriptionError,
+    ) as error:
         print(error, file=sys.stderr)
         return 1
     print(f"Sitio generado en {OUTPUT_DIR.relative_to(ROOT_DIR)}/")

@@ -24,13 +24,18 @@ mientras se prueba.
 
 El sitio es estático: `build_site.py` arma el HTML una sola vez, al publicar, y GitHub
 Pages solo entrega archivos. No hay servidor ni base de datos que mantener. Son dos
-tuberías (*pipelines*): una arma los modelos 3D en local y la otra arma el sitio en
-GitHub Actions. Se juntan en `static/`.
+tuberías (*pipelines*): una arma en local los modelos 3D y la tarjeta, que es la imagen
+que sale al pegar un enlace del sitio, y la otra arma el sitio en GitHub Actions. Se
+juntan en `static/`.
 
 ```text
-1. Los modelos, en local, cuando cambia scene/
+1. Los modelos y la tarjeta, en local, cuando cambia lo que usan
 
    scene/ ──► build_scene.py ──► cuarto.glb y avatar.glb ──► static/models/ (en git)
+
+   content/profile.toml ─┐
+   templates/card.html  ─┼──► build_card.py ──► static/tarjeta.png (en git)
+   static/              ─┘    la abre en un navegador y la captura
 
 2. El sitio, en GitHub Actions, en cada push a main
 
@@ -53,9 +58,10 @@ pie.
 | Dónde | Qué hace |
 |---|---|
 | `build_site.py` | Revisa `content/` y `templates/`, lee los certificados y las páginas como dataclasses, arma el HTML con Jinja2 y escribe `dist/` |
-| `content/` | Los datos y los textos: `profile.toml` (nombre, rol, ciudad y enlaces), `certificates/`, con un TOML por certificado, y `pages/`, con un Markdown por página |
-| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404, `/cuarto/` y `page.html`, que heredan de ella; `sobre-mi.html`, que hereda de `page.html`, y `partials/`, con los dibujos, que se suman con `{% include %}` |
-| `static/` | Lo que se copia tal cual: estilos, letras, ícono, JavaScript, modelos y Three.js |
+| `content/` | Los datos y los textos: `profile.toml` (nombre, rol, ciudad y enlaces), `certificates/`, con un TOML por certificado, `pages/`, con un Markdown por página, y `descriptions.toml`, con lo que dice cada página en Google y al pegar su enlace |
+| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404, `/cuarto/`, la tarjeta (`card.html`) y `page.html`, que heredan de ella; `sobre-mi.html`, que hereda de `page.html`, y `partials/`, con los dibujos, que se suman con `{% include %}` |
+| `static/` | Lo que se copia tal cual: estilos, letras, ícono, la tarjeta, JavaScript, modelos y Three.js |
+| `build_card.py` | Arma la tarjeta: abre `card.html` en un navegador sin ventana y guarda la captura en `static/tarjeta.png` |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
 | `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara |
@@ -74,7 +80,7 @@ pie.
 2. `build_site.py` busca el marcador `[DATO:` en `content/` y `templates/`. Si queda
    uno, se detiene y dice el archivo y la línea, sin escribir nada. Esto se llama
    *fallar rápido* (fail fast): un dato pendiente nunca llega al sitio.
-3. Revisa los certificados y las páginas (abajo).
+3. Revisa los certificados, las páginas y sus descripciones (abajo).
 4. Lee el TOML con `tomllib`, de la librería estándar de Python, y se lo pasa a la
    plantilla `index.html`. Esta hereda de `base.html`, con `{% extends %}`, el
    esqueleto del HTML y lo común del `<head>` (la codificación, el ícono, las letras y
@@ -125,6 +131,26 @@ página ni enlace. Certificados es la excepción, porque aparece con el primer c
 aunque no tenga archivo. Si una página está mal escrita, el sitio no se arma y el error
 dice cuál es.
 
+### La vista previa de un enlace
+
+Al pegar un enlace del sitio, LinkedIn y WhatsApp leen del `<head>` el título, la
+descripción, la dirección y la tarjeta, una imagen de 1200 × 630. Google puede usar la
+misma descripción en sus resultados.
+
+1. `content/descriptions.toml` guarda una descripción por página; la de la portada se
+   llama «inicio». `read_descriptions` avisa si falta la de una página, si no es texto
+   o si un nombre no es de ninguna página, y con un solo problema el sitio no se arma.
+   Sin el archivo, el sitio sale sin descripciones.
+2. `build_site.py` le pasa a la portada y a cada página una `Preview`, otra dataclass
+   congelada, con su dirección completa, la imagen y la descripción. `base.html`
+   escribe las etiquetas (casi todas de *Open Graph*) solo si la recibe: la 404 y
+   `/cuarto/` no las llevan, porque los buscadores no las guardan.
+3. `build_card.py` arma `card.html` con el nombre, el rol y la ciudad de
+   `profile.toml`, la sirve en la misma máquina, la abre en Edge o Chrome sin ventana y
+   guarda la captura.
+4. El PNG lleva adentro, como texto, lo que dice la tarjeta. Una prueba lo compara con
+   `profile.toml`: si cambia un dato y nadie rearma la tarjeta, no se publica.
+
 ### El cuarto, de Python al navegador
 
 Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
@@ -170,6 +196,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | WebGL 2 | WebGPU | WebGPU parpadeaba en iPhone ([bug 301627 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=301627)), y WebGL 2 corre en más equipos |
 | Three.js copiado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Un paso menos mientras el cuarto está en pruebas. Su costo está en «Límites conocidos» |
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
+| La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
 | Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
 | `/cuarto/` oculta (`noindex` y sin enlaces) mientras se prueba | Cambiar la portada desde el inicio | La portada simple sigue funcionando todo ese tiempo |
@@ -179,12 +206,16 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 Cada regla tiene una revisión que falla si se rompe:
 
 - No se publica con un `[DATO: …]` pendiente, con un certificado incompleto ni con una
-  página mal escrita (`test_build_site.py`, `test_certificates.py`,
-  `test_content_models.py` y `test_pages.py`).
+  página o una descripción mal escrita (`test_build_site.py`, `test_certificates.py`,
+  `test_content_models.py`, `test_pages.py` y `test_previews.py`).
 - El menú enlaza solo las páginas que existen y marca en cuál estás, y todo el texto de
   un Markdown llega a su página (`test_pages.py`).
 - Lo común del `<head>` está una sola vez, en `templates/base.html`, y cada página
   hereda de ella (`test_base_template.py`).
+- La portada y cada página llevan una sola vez las etiquetas de su vista previa, y
+  ninguna repite el título ni la descripción de otra (`test_previews.py`).
+- La tarjeta mide 1200 × 630, pesa menos de 600 KB y dice lo mismo que `profile.toml`
+  (`test_card.py`).
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
@@ -249,6 +280,8 @@ para mirarlas.
 - Esas cifras se midieron en diciembre de 2026, sin aplicar los cambios: falta probar
   que el cuarto se vea igual con ellos.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
+- La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero
+  no en `card.html`, los estilos, las letras o el dibujo.
 - `tools/check-page.mjs` y las capturas corren solo en local, no en GitHub Actions.
 
 ## Convenciones
@@ -256,8 +289,8 @@ para mirarlas.
 - Medidas en centímetros, con el piso en y = 0, la pared del fondo en z = 0 y la pared
   izquierda en x = 0. Los `.glb` van en metros.
 - Python con PEP 8, revisado por Ruff. Los nombres van en inglés y los comentarios, en
-  español. Las funciones que arman el sitio y el cuarto llevan tipos, y mypy los revisa
-  en modo estricto; las pruebas no los llevan.
+  español. Las funciones que arman el sitio, el cuarto y la tarjeta llevan tipos, y
+  mypy los revisa en modo estricto; las pruebas no los llevan.
 - Versiones fijas en `requirements.txt`, y Python 3.14 y Node 22 en local y en GitHub
   Actions: en los dos lados se instala lo mismo.
 - Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/)

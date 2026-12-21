@@ -28,6 +28,14 @@ python3.14 -m venv .venv
 
 Luego abre http://localhost:8000.
 
+La imagen que sale al pegar un enlace del sitio en LinkedIn o WhatsApp es
+`static/tarjeta.png`. Se arma aparte, con Edge o Chrome instalado, y hay que rearmarla
+si cambian su diseño o el nombre, el rol o la ciudad de `content/profile.toml`:
+
+```bash
+.venv/bin/python build_card.py
+```
+
 Las pruebas de JavaScript usan Node 22, el mismo de GitHub Actions:
 
 ```bash
