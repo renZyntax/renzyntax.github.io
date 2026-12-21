@@ -1,6 +1,6 @@
 # Datos de la portada. Salen del CV vigente: si el CV cambia, se cambian aquí.
 name = "Renzo Diaz"
-role = "Desarrollador backend junior · Python"
+role = "Desarrollador de software"
 location = "Lima, Perú"
 
 # Los enlaces salen como teclas, en este orden; el primero es la tecla azul.

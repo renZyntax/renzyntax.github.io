@@ -75,8 +75,7 @@ pie.
 
 ### De `content/` a la portada
 
-1. `content/profile.toml` guarda, por ejemplo, `role = "Desarrollador backend junior ·
-   Python"`.
+1. `content/profile.toml` guarda, por ejemplo, `role = "Desarrollador de software"`.
 2. `build_site.py` busca el marcador `[DATO:` en `content/` y `templates/`. Si queda
    uno, se detiene y dice el archivo y la línea, sin escribir nada. Esto se llama
    *fallar rápido* (fail fast): un dato pendiente nunca llega al sitio.
