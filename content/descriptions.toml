@@ -1,0 +1,17 @@
+# Lo que dice cada página en Google y al pegar su enlace en LinkedIn o WhatsApp.
+# «inicio» es la portada; las demás se llaman como su archivo de content/pages/.
+# WhatsApp muestra unos 80 caracteres y Google, unos 150: lo importante va primero.
+
+inicio = "Trabajo con Python y busco un puesto de backend o automatización, remoto o en Lima. Aquí ves mis proyectos y cómo trabajo."
+
+sobre-mi = "Empecé en soporte técnico y pasé a programar. En 2026 dirigí y publiqué organicscience.pe, y hoy construyo FincaCore para la granja de mi familia."
+
+proyectos = "FincaCore, la API de pedidos de la granja, organicscience.pe, mi terminal y este sitio: qué es cada uno, qué hice y en qué está."
+
+certificados = "Python for Everybody, de la Universidad de Míchigan en Coursera: cinco cursos de Python, datos de la web y SQL, con el enlace para comprobarlo."
+
+habilidades = "Python, Django REST, PostgreSQL, SQL, pytest, GitHub Actions y Linux, con el proyecto donde uso cada una."
+
+eventos = "Estuve en el PyDay Lima 2026, en el Clerk Meetup Lima y en Hot Reload Lima #2, donde mostré FincaCore funcionando."
+
+setup = "Con qué trabajo todos los días: una MacBook Pro con M3 Pro, kitty con paneles al estilo de Hyprland, zsh y Neovim. La configuración es pública."
