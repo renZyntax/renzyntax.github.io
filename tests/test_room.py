@@ -3,14 +3,13 @@
 Comprueban lo que pide la especificación del 2026-12-17: cada pieza es un nodo con su
 nombre; el piso y las paredes quedan donde dice el plano y lo demás se apoya en el piso
 o en la mesa; nada se mete dentro de otra cosa; la ventana deja su hueco en la pared;
-Stella entra más grande y mirando a la esquina de la cámara; los muebles llevan solo las
-caras que mira esa cámara, sin vértices repetidos, y el archivo pesa poco y sale
-idéntico cada vez que se arma.
+los muebles llevan solo las caras que mira la cámara, sin vértices repetidos, y el
+archivo pesa poco y sale idéntico cada vez que se arma. El avatar y Stella van en sus
+propios archivos: los revisan test_avatar.py y test_stella.py.
 """
 
 import gzip
 import itertools
-import math
 
 import numpy as np
 import pygltflib
@@ -25,12 +24,12 @@ WINDOW_HOLE_LOW = (40, 100)
 WINDOW_HOLE_HIGH = (120, 190)
 
 SHELL = {"floor", "back_wall", "left_wall"}
-ON_THE_FLOOR = {"desk", "chair", "shelf", "coat_rack", "rug", "cat_bed", "stella"}
+ON_THE_FLOOR = {"desk", "chair", "shelf", "coat_rack", "rug", "cat_bed"}
 ON_THE_DESK = {"lamp", "monitor", "laptop", "keyboard", "mouse", "mug"}
 IN_THE_WALL = {"window", "window_glass"}
 OTHERS = {"certificates", "lamp_bulb", "monitor_screen", "skill_cubes", "badges"}
 PIECES = SHELL | ON_THE_FLOOR | ON_THE_DESK | IN_THE_WALL | OTHERS
-MOVING = {"stella", "mug"}
+MOVING = {"mug"}
 
 # Lo que va metido en otra pieza a propósito: el vidrio en el marco, la pantalla en el
 # monitor, los cubos en el estante y los fotochecks en el perchero.
@@ -47,15 +46,7 @@ NESTED = {
     )
 }
 
-# Stella en el cuarto: 1.5 veces su tamaño real, en (180, 0, 180) y girada 45° hacia la
-# esquina de la cámara. Su malla es la de stella-voxels.glb, que el 2026-12-17 tenía
-# 8 244 triángulos.
-STELLA_SCALE = 1.5
-STELLA_POSITION_CM = (180, 0, 180)
-STELLA_TURN_DEGREES = 45
-STELLA_TRIANGLES = 8244
-
-MAX_GZIP_BYTES = 800 * 1024
+MAX_GZIP_BYTES = 400 * 1024
 TOLERANCE_CM = 0.01
 
 # Tipos de número y de dato que usa el .glb, como los nombra pygltflib.
@@ -182,7 +173,7 @@ def test_pieces_stay_inside_the_room(boxes):
 
 
 def test_floor_pieces_rest_on_the_floor(boxes):
-    """Los muebles, la alfombra, la cama y Stella se apoyan en el piso (y = 0)."""
+    """Los muebles, la alfombra y la cama se apoyan en el piso (y = 0)."""
     for name in ON_THE_FLOOR:
         assert boxes[name][0][1] == pytest.approx(0, abs=TOLERANCE_CM), name
 
@@ -263,29 +254,12 @@ def test_window_leaves_its_hole(glb, boxes):
     assert not in_hole.any()
 
 
-def test_stella_comes_bigger_and_facing_the_camera(glb):
-    """Stella entra 1.5 veces más grande, en su sitio y girada hacia la cámara.
-
-    Su malla es la misma de stella-voxels.glb, con todas sus caras.
-    """
-    node = get_node(glb, "stella")
-    np.testing.assert_allclose(node.scale, [STELLA_SCALE] * 3)
-    half_turn = math.radians(STELLA_TURN_DEGREES) / 2
-    np.testing.assert_allclose(
-        node.rotation, [0, math.sin(half_turn), 0, math.cos(half_turn)], atol=1e-6
-    )
-    np.testing.assert_allclose(
-        np.array(node.translation) * 100, STELLA_POSITION_CM, atol=TOLERANCE_CM
-    )
-    assert len(get_triangles(glb, node)) == STELLA_TRIANGLES
-
-
 def test_furniture_shows_only_what_the_camera_sees(glb):
     """Lo que no se mueve lleva solo caras que miran a +X, +Y o +Z.
 
     La cámara mira desde arriba y desde la esquina de adelante a la derecha: las caras
-    que miran a -X, -Y o -Z nunca se ven y solo harían pesar el archivo. Stella y la
-    taza las llevan todas: ella camina y se da la vuelta, y la taza gira en la mano.
+    que miran a -X, -Y o -Z nunca se ven y solo harían pesar el archivo. La taza las
+    lleva todas, porque gira en la mano.
     """
     for node in glb.nodes:
         if node.name in MOVING:
@@ -308,10 +282,10 @@ def test_vertices_are_not_repeated(glb):
 
 
 def test_room_is_light_enough(room_path):
-    """El cuarto, con Stella, no pasa de 800 KB con gzip.
+    """El cuarto no pasa de 400 KB con gzip.
 
     La primera visita al cuarto no puede pasar de 1.5 MB comprimida (PLAN.md, «Topes»),
-    y ahí entran también Three.js, las letras y tu avatar.
+    y ahí entran también Three.js, las letras, el avatar y Stella.
     """
     compressed = gzip.compress(room_path.read_bytes(), compresslevel=6)
     assert len(compressed) <= MAX_GZIP_BYTES, f"{len(compressed) / 1024:.0f} KB"

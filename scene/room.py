@@ -5,13 +5,11 @@ z = 0 y la pared izquierda en x = 0. El cuarto queda en x > 0, y > 0, z > 0.
 """
 
 import functools
-import itertools
 import math
-from typing import cast
 
 import numpy as np
 
-from scene import pieces, sdf, stella, voxels
+from scene import pieces, sdf, voxels
 
 # Medidas generales del cuarto y alcance de sombra (cm).
 ROOM_WIDTH = 300
@@ -20,12 +18,6 @@ WALL_HEIGHT = 230
 WALL_THICKNESS = 10
 DESK_TOP = 76
 ROOM_SHADOW_REACH = 12.0
-
-# Posición, giro y escala de Stella dentro del cuarto.
-STELLA_POSITION = (180.0, 0.0, 180.0)
-STELLA_TURN_DEGREES = 45.0
-STELLA_SCALE = 1.5
-STELLA_TURN = sdf.rotation(y_degrees=STELLA_TURN_DEGREES)
 
 # La lámpara (cm): la base va a la mitad del lado derecho de la mesa. Su pantalla sale
 # de LAMP_HEAD y mira a LAMP_TARGET, en la mesa, entre el teclado y el mouse: si mirara
@@ -108,21 +100,6 @@ SKILL_CUBE_Z = (10, 22)
 # PostgreSQL y GitHub llevan su nombre escrito y no su logo: sus condiciones de marca
 # no permiten el logo aquí (decidido el 2026-12-17).
 SKILL_LOGOS = ("python", "django", "postgresql", "git", "github", "javascript")
-
-
-def _stella_room_box() -> tuple[pieces.Point3, pieces.Point3]:
-    """Caja que contiene a Stella en coordenadas del cuarto (cm)."""
-    low, high = stella.BOUNDS
-    pairs = zip(low, high, strict=True)
-    corners = np.array(list(itertools.product(*pairs)), dtype=np.float64)
-    scaled = STELLA_SCALE * (corners @ STELLA_TURN.T)
-    room_corners = np.asarray(STELLA_POSITION) + scaled
-    low_corner = tuple(float(value) for value in room_corners.min(axis=0))
-    high_corner = tuple(float(value) for value in room_corners.max(axis=0))
-    return cast(tuple[pieces.Point3, pieces.Point3], (low_corner, high_corner))
-
-
-STELLA_ROOM_LOW, STELLA_ROOM_HIGH = _stella_room_box()
 
 
 def _floor_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
@@ -489,13 +466,6 @@ def _still_pieces() -> tuple[tuple[pieces.Piece, pieces.Point3, pieces.Point3], 
     return tuple(entries)
 
 
-@functools.cache
-def _voxel_stella() -> stella.Stella:
-    import build_scene
-
-    return build_scene.make_voxel_stella()
-
-
 def _piece_room_distance(piece: pieces.Piece, points: np.ndarray) -> np.ndarray:
     result = piece.parts[0].distance(points)
     for part in piece.parts[1:]:
@@ -504,7 +474,7 @@ def _piece_room_distance(piece: pieces.Piece, points: np.ndarray) -> np.ndarray:
 
 
 def scene_distance(points: np.ndarray) -> np.ndarray:
-    """Menor distancia desde puntos del cuarto (cm) a lo que está quieto y a Stella."""
+    """Menor distancia desde puntos del cuarto (cm) a lo que está quieto."""
     points = np.asarray(points)
     dtype = points.dtype if np.issubdtype(points.dtype, np.floating) else np.float64
     flat = points.astype(dtype, copy=False).reshape(-1, 3)
@@ -518,15 +488,4 @@ def scene_distance(points: np.ndarray) -> np.ndarray:
         far = ~near
         if np.any(far):
             result[far] = np.minimum(result[far], box_dist[far])
-
-    stella_box = sdf.box(flat, STELLA_ROOM_LOW, STELLA_ROOM_HIGH)
-    near_stella = stella_box <= ROOM_SHADOW_REACH
-    if np.any(near_stella):
-        local = sdf.to_local(flat[near_stella], STELLA_POSITION, STELLA_TURN)
-        local = (local / STELLA_SCALE).astype(flat.dtype)
-        exact_stella = _voxel_stella().distance(local) * STELLA_SCALE
-        result[near_stella] = np.minimum(result[near_stella], exact_stella)
-    far_stella = ~near_stella
-    if np.any(far_stella):
-        result[far_stella] = np.minimum(result[far_stella], stella_box[far_stella])
     return result.reshape(points.shape[:-1])

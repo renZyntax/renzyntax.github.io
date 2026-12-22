@@ -1,7 +1,8 @@
 """Arma los modelos 3D a partir de scene/ y los escribe como archivos .glb.
 
-Arma a Stella, el cuarto completo y el avatar en cubitos, con numpy y pygltflib: el
-estilo que él eligió en la Fase 4 (2026-12-16).
+Arma en cubitos el cuarto, el avatar y a Stella, con numpy y pygltflib: el estilo que él
+eligió en la Fase 4 (2026-12-16). El avatar y Stella van aparte, partidos en las piezas
+que se mueven.
 
 Uso: .venv/bin/python build_scene.py --out CARPETA
 """
@@ -17,13 +18,23 @@ from pathlib import Path
 import numpy as np
 import pygltflib
 
-from scene import avatar, gltf, pieces, room, skill_logos, stella, voxels
+from scene import (
+    avatar,
+    gltf,
+    pieces,
+    room,
+    skill_logos,
+    stella,
+    stella_parts,
+    voxels,
+)
 
 # Con cubitos de 0.8 cm las orejas pierden su curva; con 0.6 cm se nota.
 VOXEL_SIZE_CM = 0.6
 VOXEL_FILE_NAME = "stella-voxels.glb"
 ROOM_FILE_NAME = "cuarto.glb"
 AVATAR_FILE_NAME = "avatar.glb"
+STELLA_FILE_NAME = "stella.glb"
 
 
 def make_voxel_stella() -> stella.Stella:
@@ -66,7 +77,7 @@ def _own_shadow_distance(
 
 
 def build_room_nodes() -> list[gltf.SceneNode]:
-    """Arma los nodos del cuarto en cubitos, con Stella sentada adentro."""
+    """Arma los nodos del cuarto en cubitos, sin lo que va en otros archivos."""
     nodes: list[gltf.SceneNode] = []
     for piece in room.build_pieces():
         grid = voxels.voxelize(piece.distance, piece.bounds, piece.voxel_size)
@@ -90,17 +101,6 @@ def build_room_nodes() -> list[gltf.SceneNode]:
         nodes.append(
             gltf.SceneNode(piece.name, mesh, translation=piece.origin, decals=decals)
         )
-    model = make_voxel_stella()
-    grid = voxels.voxelize(model.distance, stella.BOUNDS, VOXEL_SIZE_CM)
-    nodes.append(
-        gltf.SceneNode(
-            "stella",
-            voxels.build_mesh(grid, model),
-            translation=room.STELLA_POSITION,
-            turn_y_degrees=room.STELLA_TURN_DEGREES,
-            scale=room.STELLA_SCALE,
-        )
-    )
     return nodes
 
 
@@ -157,6 +157,32 @@ def build_avatar(path: Path) -> None:
     gltf.write_scene_glb(path, build_avatar_nodes())
 
 
+def build_stella_nodes() -> list[gltf.SceneNode]:
+    """Arma un nodo por cada pieza de Stella, ya con su tamaño en el cuarto.
+
+    Las piezas van en línea, no de pie: quien las pone en su sitio es la página.
+    """
+    scale = stella_parts.ROOM_SCALE
+    return [
+        gltf.SceneNode(
+            part.name,
+            part.mesh,
+            translation=(
+                part.joint[0] * scale,
+                part.joint[1] * scale,
+                part.joint[2] * scale,
+            ),
+            scale=scale,
+        )
+        for part in stella_parts.build_parts(make_voxel_stella(), VOXEL_SIZE_CM)
+    ]
+
+
+def build_stella(path: Path) -> None:
+    """Escribe en path a Stella en cubitos, partida en las piezas que se mueven."""
+    gltf.write_scene_glb(path, build_stella_nodes())
+
+
 def count_triangles(path: Path) -> int:
     """Cuenta los triángulos de un .glb, sumando los de todas sus piezas."""
     model = pygltflib.GLTF2().load(str(path))
@@ -195,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         (VOXEL_FILE_NAME, build_voxel_stella),
         (ROOM_FILE_NAME, build_room),
         (AVATAR_FILE_NAME, build_avatar),
+        (STELLA_FILE_NAME, build_stella),
     ):
         path = args.out / file_name
         started = time.perf_counter()

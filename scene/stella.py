@@ -162,13 +162,13 @@ class Stella:
         material = self.material(points)
         colors = np.zeros((*points.shape[:-1], 3))
         painters = {
-            SKIN: _skin_color,
-            HEAD: _head_color,
+            SKIN: skin_color,
+            HEAD: head_color,
             LID: _lid_color,
             EAR: self._ear_color,
             EYE: self._eye_color,
             NOSE: lambda subset, _spots: np.broadcast_to(NOSE_COLOR, subset.shape),
-            PAW: _paw_color,
+            PAW: paw_color,
         }
         for code, paint in painters.items():
             chosen = material == code
@@ -256,7 +256,7 @@ class Stella:
         inner = sdf.mix_colors(
             inner, EAR_RIM_COLOR, sdf.smoothstep(-0.45, -0.1, outline)
         )
-        outer = _skin_color(points, spot_points)
+        outer = skin_color(points, spot_points)
         facing_front = sdf.smoothstep(-0.05, 0.05, side)
         return sdf.mix_colors(outer, inner, facing_front)
 
@@ -408,17 +408,17 @@ def _mottled(
     return color * (1.0 - amount / 2 + amount * patches)[..., None]
 
 
-def _skin_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
+def skin_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     color = _mottled(np.broadcast_to(BODY_COLOR, points.shape), spot_points)
     return sdf.mix_colors(color, SPOT_COLOR, _spots(spot_points))
 
 
-def _paw_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
+def paw_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     color = _mottled(np.broadcast_to(PAW_COLOR, points.shape), spot_points, 0.08)
     return sdf.mix_colors(color, SPOT_COLOR, 0.5 * _spots(spot_points))
 
 
-def _head_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
+def head_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     x = np.abs(points[..., 0])
     height = points[..., 1] - EYE_CENTER[1]
     depth = points[..., 2]
@@ -454,7 +454,7 @@ def _head_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
 
 def _lid_color(points: np.ndarray, spot_points: np.ndarray) -> np.ndarray:
     eye_local = sdf.to_local(sdf.mirror_x(points), EYE_CENTER, EYE_TURN)
-    color = sdf.mix_colors(_head_color(points, spot_points), EYE_RING_COLOR, 0.5)
+    color = sdf.mix_colors(head_color(points, spot_points), EYE_RING_COLOR, 0.5)
     # El borde del párpado es oscuro, como un delineado.
     above_edge = eye_local[..., 1] - _lid_edge(eye_local)
     return sdf.mix_colors(

@@ -19,7 +19,8 @@ Stella. Por eso pide cuatro cosas:
 Hoy el sitio tiene la portada simple, cinco páginas (Sobre mí, Proyectos, Certificados,
 Habilidades y Eventos), la 404 y el cuarto en `/cuarto/`, al que lleva la tecla «Mi
 workspace en 3D» de la portada. Ahí mi avatar teclea, mira la pantalla, que se va
-escribiendo, y cada cierto tiempo toma café; Stella todavía está quieta.
+escribiendo, y cada cierto tiempo toma café. Stella decide sola qué hacer: pasea, se
+sienta, se lame, amasa, sube a la mesa o duerme en su cama.
 
 ## Vista general
 
@@ -32,7 +33,7 @@ juntan en `static/`.
 ```text
 1. Los modelos y la tarjeta, en local, cuando cambia lo que usan
 
-   scene/ ──► build_scene.py ──► cuarto.glb y avatar.glb ──► static/models/ (en git)
+   scene/ ──► build_scene.py ──► cuarto, avatar y stella.glb ──► static/models/ (en git)
 
    content/profile.toml ─┐
    templates/card.html  ─┼──► build_card.py ──► static/tarjeta.png (en git)
@@ -72,7 +73,7 @@ sigue en pie.
 | `static/js/room-avatar.js` | Cálculos puros de lo que hace mi avatar y cuándo: teclear, mirar la pantalla y tomar café |
 | `static/js/room-arm.js` | Cálculos puros de dónde va cada parte de su cuerpo y su taza en cada momento |
 | `static/js/room-steam.js` | Cálculo puro del vapor del café |
-| `static/js/room-stella.js` y `room-stella-*.js` | En construcción, la página todavía no los carga: cálculos puros de lo que hace Stella y cuándo, sus poses, el camino que rodea los muebles, su paso y sus movimientos (sentarse, saltar, lamerse, amasar, dormir) |
+| `static/js/room-stella.js` y `room-stella-*.js` | Cálculos puros de Stella: qué hace y cuándo, sus poses, el camino que rodea los muebles, su paso, sus movimientos (sentarse, saltar, lamerse, amasar, dormir), el lugar de cada pieza de su cuerpo y su sombra |
 | `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
 | `static/js/stella.js` | El salto de Stella en las páginas: mira el scroll, la cambia de línea y anima su dibujo |
 | `static/js/stella-path.js` | Cálculos puros del salto: qué línea le toca, hacia dónde mira, cuánto dura y por dónde va |
@@ -169,24 +170,25 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 2. `pieces.py` junta figuras: una `Part` es una figura con su color y su caja, y una
    `Piece` es un objeto del cuarto hecho de partes, con un mismo tamaño de cubito.
 3. `room.py`, `stella.py` y `avatar.py` guardan las medidas y los colores: las 22 piezas
-   del cuarto, Stella y el avatar.
+   del cuarto, Stella y el avatar. `stella_parts.py` parte a Stella en las 25 piezas que
+   se mueven.
 4. `voxels.py` llena con cubitos lo que queda dentro de cada figura (*voxelización*) y
    arma la malla solo con las caras que dan al aire. En lo que no se mueve quedan solo
    las tres que ve la cámara; Stella, la taza y el brazo derecho del avatar llevan
    todas, porque giran. Cada esquina trae su sombra ya
    calculada, más oscura cuanto más cubitos la rodean: es *oclusión ambiental*
-   horneada (baked) en el color. La de la taza sobre la mesa la pone `room.js`: una
-   pintada se quedaría ahí cuando él la levanta.
+   horneada (baked) en el color. La de la taza sobre la mesa y la de Stella sobre lo que
+   pisa las pone `room.js`: una pintada se quedaría ahí cuando se mueven.
 5. `skill_logos.py` pega los logos de Habilidades como imágenes planas, 1 mm delante
    de cada cubo, con la misma sombra que su cara.
 6. `gltf.py` escribe todo en formato glTF binario (`.glb`) con pygltflib: un nodo por
    pieza, colores de 16 bits y sin normales, porque Three.js las calcula planas cuando
    faltan, que es lo que piden los cubitos.
-7. `build_scene.py` escribe tres archivos: una muestra de Stella sola, `cuarto.glb`
-   (23 nodos: las 22 piezas y Stella) y `avatar.glb` (8 nodos: las partes que se
-   mueven, cada una con su origen en su articulación). Los dos últimos se copian a
+7. `build_scene.py` escribe cuatro archivos: una muestra de Stella sola, `cuarto.glb`
+   (22 nodos), `avatar.glb` (8) y `stella.glb` (25). En los dos últimos, cada parte que
+   se mueve trae su origen en su articulación. Los tres últimos se copian a
    `static/models/` y se guardan en git.
-8. En `/cuarto/`, `room.js` carga los dos modelos con el `GLTFLoader` de Three.js,
+8. En `/cuarto/`, `room.js` carga los tres modelos con el `GLTFLoader` de Three.js,
    busca por nombre el foco de la lámpara, la pantalla y el vidrio de la ventana, y
    les da luz según el fondo: noche o claro.
 
@@ -209,8 +211,9 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Cada módulo y cada modelo de `/cuarto/` se pide con la huella de su contenido (`/models/avatar.glb?v=…`), que `build_site.py` escribe en el mapa de importación | Direcciones fijas, o una sola versión para todo | Con direcciones fijas, el navegador puede juntar un modelo viejo de su caché con el código nuevo: pasó, y el cuarto se quedaba en «Cargando mi workspace…». Con una huella por archivo, solo se vuelve a bajar lo que cambió |
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
-| El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
+| El avatar y Stella, cada uno en su archivo | Dentro de `cuarto.glb` | Los dos se mueven; así, cambiar uno no toca el cuarto ni al otro |
 | El avatar en ocho partes rígidas que giran en sus articulaciones | Un esqueleto que deforme la malla | Los cubitos no se estiran, y la página mueve cada parte con solo girar su nodo |
+| Stella con dos cuerpos que comparten la cabeza: la figura entera cuando está sentada y huesos rígidos para todo lo demás | Un solo esqueleto | Sentada se ve idéntica a la figura que ya la retrataba bien, y los huesos le dejan caminar, saltar y enroscarse |
 | Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
 | El salto de Stella con las animaciones del navegador (Web Animations API) | Una librería como GSAP, o CSS atado al scroll con `animation-timeline` | Son dos archivos chicos y sin dependencias. Atado al scroll, el salto se quedaría a medio camino al detenerse; así, una vez que salta, llega a su línea |
 | El cuarto en su propia página, `/cuarto/`, con una tecla en la portada, hasta que se mueva y sus objetos abran las páginas | Cambiar la portada desde el inicio | La portada simple, liviana y sin JavaScript, sigue funcionando todo ese tiempo. `/cuarto/` va con `noindex`, porque después esa dirección llevará a la portada |
@@ -253,11 +256,13 @@ Cada regla tiene una revisión que falla si se rompe:
   (`test_room.py`).
 - Quietas, las partes del avatar muestran las mismas caras que el avatar en una sola
   pieza, y donde se juntan se meten una en la otra (`test_avatar.py`).
+- Sentada, las piezas de Stella muestran la figura entera, con sus colores, y sus huesos
+  se meten uno en el otro donde se juntan (`test_stella.py`).
 - En todo el sorbo, los brazos no se estiran, la taza va pegada a la mano y llega a la
   boca, y nada atraviesa la mesa, el mouse, la lámpara, la cabeza ni el pecho
   (`room-motion.test.mjs`, con los cubitos de los modelos).
-- Los modelos salen idénticos cada vez que se arman (`test_room.py`, `test_avatar.py` y
-  `test_scene.py`). Esto se llama *armado reproducible*.
+- Los modelos salen idénticos cada vez que se arman (`test_room.py`, `test_avatar.py`,
+  `test_stella.py` y `test_scene.py`). Esto se llama *armado reproducible*.
 - El peso comprimido no pasa los topes de «Qué resuelve» (`tools/check-page.mjs`, en
   local).
 
@@ -298,9 +303,9 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
   detiene si la pestaña no se ve. Lo que se anima avanza por segundos y no por cuadros:
   va igual de rápido a 30 que a 120 por segundo.
 - Si el equipo pide menos movimiento (`prefers-reduced-motion`), el bucle no corre: la
-  cámara no sigue al mouse, mi avatar no se mueve, la pantalla sale llena y sin vapor, y
-  se dibuja solo al cambiar el fondo o el tamaño de la ventana. Esto se llama
-  *renderizado bajo demanda*.
+  cámara no sigue al mouse, mi avatar no se mueve, Stella se queda sentada, la pantalla
+  sale llena y sin vapor, y se dibuja solo al cambiar el fondo o el tamaño de la ventana.
+  Esto se llama *renderizado bajo demanda*.
 - La cámara sigue al mouse, no al dedo.
 - `/cuarto/?medir` muestra los cuadros por segundo en una esquina.
 - En las páginas, Stella va a la última línea que ya pasaste. Tu punto de lectura se
@@ -321,13 +326,15 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
 
 ## Límites conocidos
 
-- La primera visita a `/cuarto/` baja unos 1 230 KB comprimidos, y unos 850 son los dos
-  modelos. Con la compresión meshopt de gltfpack bajarían a menos de la mitad, contando
-  su decodificador: se midió con los 775 KB que pesaban antes de partir el avatar.
+- La primera visita a `/cuarto/` baja unos 1 440 KB comprimidos, cerca del tope de 1
+  500, y unos 1 020 son los tres modelos. Con la compresión meshopt de gltfpack bajarían
+  a menos de la mitad, contando su decodificador: se midió con los 775 KB que pesaban
+  antes de partir el avatar.
 - Esa cifra se midió en diciembre de 2026, sin aplicar el cambio: falta probar que el
   cuarto se vea igual con él.
 - Si un módulo no se puede bajar, `room.js` no llega a correr y la página se queda en
   «Cargando mi workspace…», sin decir qué pasó.
+- Los cálculos de Stella (`room-stella*.js`) todavía no tienen pruebas con Node.
 - Three.js se pide sin huella: solo cambia al subir de versión.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
 - La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero

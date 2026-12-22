@@ -183,7 +183,7 @@ def test_avatar_sits_with_feet_on_the_floor(vertices):
 
 
 def test_avatar_does_not_go_into_the_room(vertices):
-    """Ningún vértice del avatar queda dentro de un mueble, de una pared o de Stella.
+    """Ningún vértice del avatar queda dentro de un mueble o de una pared.
 
     Tocar sí vale: se sienta en el asiento y apoya los dedos en las teclas.
     """

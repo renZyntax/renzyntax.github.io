@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pygltflib
 import pytest
+from test_stella import JOINTS as STELLA_JOINTS
 
 from build_site import (
     CONTENT_DIR,
@@ -53,9 +54,10 @@ THREE_FILES = (
     "LICENSE",
 )
 
-# Las piezas de cuarto.glb que la página cambia (el foco, la pantalla y el vidrio), la
-# taza, de donde sale el vapor, y Stella, que nombra la descripción del lienzo.
-ROOM_PIECES = {"lamp_bulb", "monitor_screen", "window_glass", "mug", "stella"}
+# Las piezas de cuarto.glb que la página cambia (el foco, la pantalla y el vidrio) y la
+# taza, de donde sale el vapor.
+ROOM_PIECES = {"lamp_bulb", "monitor_screen", "window_glass", "mug"}
+MODELS = ("cuarto", "avatar", "stella")
 AVATAR_PARTS = {
     "body",
     "head",
@@ -69,7 +71,7 @@ AVATAR_PARTS = {
 
 CANVAS_LABEL = (
     "Mi workspace en cubitos: estoy de espaldas, programando en mi Mac, y mi gata "
-    "Stella está sentada en el piso."
+    "Stella anda por ahí."
 )
 LOADING_TEXT = "Cargando mi workspace…"
 NO_SCRIPT_TEXT = "Para ver mi workspace en 3D, activa JavaScript."
@@ -264,8 +266,8 @@ def test_every_room_file_carries_its_fingerprint(room_html):
     import_map = get_import_map(room_html)
     room_files = find_room_files()
 
-    assert {"/js/room-arm.js", "/js/room-avatar.js"} <= room_files
-    assert {"/models/cuarto.glb", "/models/avatar.glb"} <= room_files
+    assert {"/js/room-arm.js", "/js/room-stella-moves.js"} <= room_files
+    assert {f"/models/{name}.glb" for name in MODELS} <= room_files
     for address in sorted(room_files):
         assert import_map.get(address) == add_fingerprint(address)
 
@@ -337,11 +339,16 @@ def test_room_page_explains_itself_without_javascript(room_html):
 
 
 def test_models_bring_the_pieces_the_page_uses(site_dir):
-    """cuarto.glb trae las piezas que la página cambia; avatar.glb, sus ocho partes."""
+    """cuarto.glb trae las piezas que la página cambia; los otros dos, todas las suyas.
+
+    Stella no va en cuarto.glb: se vería dos veces, una quieta y otra caminando.
+    """
     room_nodes = get_node_names(site_dir / "models" / "cuarto.glb")
 
     assert room_nodes >= ROOM_PIECES, f"faltan {sorted(ROOM_PIECES - room_nodes)}"
+    assert "stella" not in room_nodes
     assert get_node_names(site_dir / "models" / "avatar.glb") == AVATAR_PARTS
+    assert get_node_names(site_dir / "models" / "stella.glb") == set(STELLA_JOINTS)
 
 
 def test_lamp_light_aims_where_the_scene_says():

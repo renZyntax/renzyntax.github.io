@@ -1,7 +1,7 @@
-// Escena 3D de /cuarto/: carga cuarto.glb y avatar.glb, enciende la lámpara y el
-// monitor de noche, cambia de tema, gira suavemente la cámara con el cursor y mueve lo
-// que se mueve: mi avatar, el código de la pantalla, la taza y el vapor del café. Con
-// prefers-reduced-motion: reduce, todo se queda quieto.
+// Escena 3D de /cuarto/: carga cuarto.glb, avatar.glb y stella.glb, enciende la lámpara
+// y el monitor de noche, cambia de tema, gira suavemente la cámara con el cursor y mueve
+// lo que se mueve: mi avatar, el código de la pantalla, la taza, el vapor del café y
+// Stella con su sombra. Con prefers-reduced-motion: reduce, todo se queda quieto.
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -30,6 +30,15 @@ import {
   visibleCode,
 } from "./room-monitor.js";
 import { PUFF_COUNT, steamPuff } from "./room-steam.js";
+import { PART_NODES, measureStella, placeStella } from "./room-stella-body.js";
+import { GROUNDS, shadowOn } from "./room-stella-shadow.js";
+import {
+  STILL_STELLA,
+  advanceStella,
+  deskVisit,
+  startStella,
+  stellaPose,
+} from "./room-stella.js";
 import {
   BASE_AZIMUTH,
   BASE_POLAR,
@@ -56,10 +65,12 @@ const PANEL_RADIUS = 6;
 const STEAM_COLOR = "#f4f1ea";
 // El café queda 2 cm por debajo del borde de la taza (_build_mug, en scene/room.py).
 const COFFEE_DEPTH = 0.02;
+// Medio milímetro sobre lo que está debajo, para que una sombra no parpadee contra él.
+const SHADOW_GAP = 0.0005;
 // La sombra de la taza en la mesa: hasta dónde llega, y su negro del centro al borde.
 // Copia la que se calcula al armar el modelo, que aquí se quedaría sin la taza.
-const SHADOW_REACH = 0.16;
-const SHADOW_STOPS = [
+const MUG_SHADOW_REACH = 0.16;
+const MUG_SHADOW_STOPS = [
   [0, 0.27],
   [0.29, 0.26],
   [0.38, 0.16],
@@ -68,7 +79,17 @@ const SHADOW_STOPS = [
   [1, 0],
 ];
 // A esta altura de la mesa, la taza ya no le hace sombra.
-const SHADOW_HEIGHT = 0.12;
+const MUG_SHADOW_HEIGHT = 0.12;
+// La de Stella, del centro al borde: la que tenía pintada en el piso cuando estaba quieta.
+const STELLA_SHADOW_STOPS = [
+  [0, 0.22],
+  [0.35, 0.15],
+  [0.5, 0.115],
+  [0.65, 0.07],
+  [0.8, 0.035],
+  [0.9, 0.014],
+  [1, 0],
+];
 const RATE_REFRESH_MS = 500;
 
 const CODE_COLORS = {
@@ -179,21 +200,21 @@ function measureMug(mug) {
   };
 }
 
-/** Crea una sombra redonda y suave para algo que se mueve. */
-function createSoftShadow() {
+/** Crea una sombra redonda y suave, para algo que se mueve, sobre una lámina echada. */
+function createSoftShadow(width, depth, stops) {
   const shadowCanvas = document.createElement("canvas");
   shadowCanvas.width = 128;
   shadowCanvas.height = 128;
   const ctx = shadowCanvas.getContext("2d");
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [stop, alpha] of SHADOW_STOPS) {
+  for (const [stop, alpha] of stops) {
     gradient.addColorStop(stop, `rgba(0, 0, 0, ${alpha})`);
   }
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 128, 128);
 
   return new THREE.Mesh(
-    new THREE.PlaneGeometry(SHADOW_REACH * 2, SHADOW_REACH * 2).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(shadowCanvas),
       transparent: true,
@@ -201,6 +222,31 @@ function createSoftShadow() {
       toneMapped: false,
     }),
   );
+}
+
+/**
+ * Crea la lámina donde se dibuja la sombra de Stella sobre algo que pisa. Sus UV son el
+ * lugar en el cuarto, en metros: la matriz de la textura pone la sombra debajo de ella.
+ */
+function createGroundShadow({ x, z, height }) {
+  const [left, right, back, front] = [...x, ...z].map((value) => value / 100);
+  const shadow = createSoftShadow(right - left, front - back, STELLA_SHADOW_STOPS);
+  shadow.geometry.translate(
+    (left + right) / 2,
+    height / 100 + SHADOW_GAP,
+    (back + front) / 2,
+  );
+  const { position, uv } = shadow.geometry.attributes;
+  for (let i = 0; i < position.count; i += 1) {
+    uv.setXY(i, position.getX(i), position.getZ(i));
+  }
+
+  const { map } = shadow.material;
+  map.matrixAutoUpdate = false;
+  // En una copia más chica, el borde ya no sería transparente y teñiría toda la lámina.
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  return shadow;
 }
 
 /**
@@ -217,7 +263,8 @@ function createPoser(scene, avatarModel, mug, mugSize) {
   // La taza gira sobre el centro de su fondo, que no es el centro de su malla.
   parts.mug = new THREE.Group();
   parts.mug.position.fromArray(mugSize.base);
-  const shadow = createSoftShadow();
+  const shadowSize = 2 * MUG_SHADOW_REACH;
+  const shadow = createSoftShadow(shadowSize, shadowSize, MUG_SHADOW_STOPS);
   scene.add(parts.mug, shadow);
   parts.mug.attach(mug);
 
@@ -229,9 +276,49 @@ function createPoser(scene, avatarModel, mug, mugSize) {
     }
     const [x, y, z] = places.mug.position;
     const deskHeight = mugSize.base[1];
-    // Medio milímetro sobre la mesa, para que no parpadee contra ella.
-    shadow.position.set(x, deskHeight + 0.0005, z);
-    shadow.material.opacity = Math.max(1 - (y - deskHeight) / SHADOW_HEIGHT, 0);
+    shadow.position.set(x, deskHeight + SHADOW_GAP, z);
+    shadow.material.opacity = Math.max(1 - (y - deskHeight) / MUG_SHADOW_HEIGHT, 0);
+  };
+}
+
+/**
+ * Prepara a Stella: una copia de la malla que toca por cada pieza de su cuerpo (las patas
+ * de los dos lados salen de la misma) y su sombra. Devuelve cómo ponerla en una pose.
+ */
+function createStella(scene, stellaModel) {
+  // El modelo viene en metros y con su tamaño del cuarto; ella se mide en sus centímetros.
+  const size = stellaModel.children[0].scale.x;
+  const rest = measureStella(
+    Object.fromEntries(
+      stellaModel.children.map((node) => [
+        node.name,
+        node.position.toArray().map((value) => (value * 100) / size),
+      ]),
+    ),
+  );
+  const parts = Object.entries(PART_NODES).map(([name, node]) => [
+    name,
+    stellaModel.getObjectByName(node).clone(),
+  ]);
+  const shadows = GROUNDS.map((ground) => [ground, createGroundShadow(ground)]);
+  scene.add(...[...parts, ...shadows].map(([, mesh]) => mesh));
+
+  return (pose) => {
+    const places = placeStella(rest, pose, size);
+    for (const [name, part] of parts) {
+      const place = places[name];
+      part.visible = Boolean(place);
+      if (!place) continue;
+      part.position.fromArray(place.position);
+      part.quaternion.fromArray(place.turn);
+      part.scale.fromArray(place.scale);
+    }
+    for (const [ground, shadow] of shadows) {
+      const { strength, matrix } = shadowOn(ground, pose);
+      shadow.visible = strength > 0;
+      shadow.material.opacity = strength;
+      shadow.material.map.matrix.set(...matrix);
+    }
   };
 }
 
@@ -334,8 +421,8 @@ async function initRoom() {
   const loader = new GLTFLoader();
   // import.meta.resolve pasa por el mapa de importación, que le pone a cada modelo la
   // huella de su contenido: uno viejo del caché no calzaría con este código.
-  const [roomModel, avatarModel] = await Promise.all(
-    ["cuarto", "avatar"].map(async (name) => {
+  const [roomModel, avatarModel, stellaModel] = await Promise.all(
+    ["cuarto", "avatar", "stella"].map(async (name) => {
       const gltf = await loader.loadAsync(import.meta.resolve(`/models/${name}.glb`));
       return gltf.scene;
     }),
@@ -416,6 +503,7 @@ async function initRoom() {
   const mug = roomModel.getObjectByName("mug");
   const mugSize = measureMug(mug);
   const showPose = createPoser(scene, avatarModel, mug, mugSize);
+  const showStella = createStella(scene, stellaModel);
   const steam = createSteam(mugSize);
   scene.add(steam.mesh);
 
@@ -442,6 +530,7 @@ async function initRoom() {
   let lastFrameTime = 0;
   let sceneSeconds = 0;
   let avatar = startAvatar(Math.random);
+  let stella = startStella(Math.random);
   let writing = startWriting();
   const rateLabel = createRateLabel(canvas.parentElement);
 
@@ -506,10 +595,12 @@ async function initRoom() {
     renderer.render(scene, camera);
   }
 
-  /** Avanza lo que se mueve en la escena: mi avatar, lo que escribe y su café. */
+  /** Avanza lo que se mueve: Stella, mi avatar, lo que escribe y su café. */
   function moveScene(seconds) {
     sceneSeconds += seconds;
-    avatar = advanceAvatar(avatar, seconds, Math.random);
+    stella = advanceStella(stella, seconds, Math.random);
+    showStella(stellaPose(stella));
+    avatar = advanceAvatar(avatar, seconds, Math.random, deskVisit(stella));
     const written = advanceWriting(CODE_LINES, writing, seconds, isTyping(avatar));
     if (screen && hasChanged(writing, written)) screen.show(written);
     writing = written;
@@ -536,7 +627,7 @@ async function initRoom() {
     targetPolar = 0;
   }
 
-  /** Deja la escena como una foto: él en su sitio, la pantalla llena y sin vapor. */
+  /** Deja la escena como una foto: los dos en su sitio, la pantalla llena y sin vapor. */
   function showStillScene() {
     cancelAnimationFrame(frameId);
     frameId = null;
@@ -545,6 +636,7 @@ async function initRoom() {
     currentPolar = 0;
     screen?.show(stillWriting(PANELS[0]));
     showPose(STILL_POSE);
+    showStella(STILL_STELLA);
     steam.mesh.visible = false;
     rateLabel?.showStill();
     render();
