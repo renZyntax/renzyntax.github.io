@@ -1,7 +1,8 @@
 // Pruebas de /workspace/ que corren con Node:  node --test "tests/*.test.mjs"
 // Comprueban lo que pide la especificación del 2026-12-17: el script de
-// templates/workspace.html que elige el fondo antes de pintar, y las funciones puras de
-// static/js/room-view.js (los dos fondos, el giro con el cursor y el encuadre).
+// templates/workspace.html que elige el fondo antes de pintar, el onerror que avisa si un
+// módulo no baja y las funciones puras de static/js/room-view.js (los dos fondos, el giro
+// con el cursor y el encuadre).
 // Los valores esperados de la cámara se calcularon aparte, con Python.
 
 import assert from "node:assert/strict";
@@ -17,6 +18,8 @@ const roomView = await import(new URL("../static/js/room-view.js", import.meta.u
 
 // Un <script> sin atributos: el que elige el fondo antes de pintar.
 const PLAIN_SCRIPT = /<script>([\s\S]*?)<\/script>/g;
+// El onerror del <script> que pide room.js.
+const MODULE_ERROR = /<script type="module"[^>]*\bonerror="([^"]*)"/;
 const TOLERANCE = 1e-4;
 
 const THEME_COLORS = ["keyColor", "skyColor", "groundColor", "windowGlass"];
@@ -141,6 +144,19 @@ for (const [label, browser, expected] of THEME_CASES) {
 
 test("fondo: el ?theme= de la dirección no se guarda", () => {
   assert.deepEqual(runThemeScript({ search: "?theme=light", prefersDark: true }).saved, []);
+});
+
+// Si room.js o algo que importa no baja, room.js no llega a correr y no puede avisar él.
+// Que el navegador llame a este onerror lo revisa tools/check-page.mjs.
+test("si un módulo no baja, el estado de carga pasa a decir el aviso de la página", () => {
+  const status = { textContent: "Cargando mi workspace…", dataset: { failure: "No se pudo." } };
+  const body = { dataset: {} };
+  const getElementById = id => (id === "room-status" ? status : null);
+
+  vm.runInNewContext(TEMPLATE.match(MODULE_ERROR)?.[1] ?? "", { document: { body, getElementById } });
+
+  assert.equal(status.textContent, "No se pudo.");
+  assert.equal(body.dataset.error, "module");
 });
 
 test("room-view.js no importa nada", () => {

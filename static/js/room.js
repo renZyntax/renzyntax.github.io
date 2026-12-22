@@ -705,11 +705,12 @@ async function initRoom() {
   document.body.dataset.ready = "yes";
 }
 
-/** Lo que falle al cargar o al armar la escena se dice: no se queda en «Cargando…». */
+/** Lo que falle al cargar o al armar la escena se dice: no se queda en «Cargando…».
+ * El aviso está en la página, porque también lo muestra ella si un módulo no baja. */
 function showFailure(error) {
   console.error(error);
-  document.getElementById("room-status").textContent =
-    "No se pudo cargar mi workspace. Vuelve a intentarlo en un momento.";
+  const status = document.getElementById("room-status");
+  status.textContent = status.dataset.failure;
   document.body.dataset.error = error?.message || String(error);
 }
 

@@ -257,6 +257,8 @@ Cada regla tiene una revisión que falla si se rompe:
   (`tools/check-page.mjs`, en local).
 - El cuarto se mueve y, si el equipo pide menos movimiento, queda quieto
   (`tools/check-page.mjs`, en local).
+- Si un módulo o un modelo del cuarto no baja, la página lo dice
+  (`room-page.test.mjs`, `test_room_page.py` y, en local, `tools/check-page.mjs`).
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
@@ -335,9 +337,10 @@ carga sin JavaScript, consola y peso, y deja capturas para mirarlas.
 - El salto dura entre 0.5 y 0.9 segundos, según la distancia, y pasa por detrás del texto.
   Stella mira hacia donde salta y se queda mirando a ese lado; solo voltea si otro salto la
   lleva al contrario. A los 5 segundos quieta, se vuelve a dormir.
-- Si no hay WebGL, los modelos no cargan o la escena no se puede armar, la página lo dice
-  en un mensaje que los lectores de pantalla anuncian (`role="status"`). El botón del
-  fondo aparece recién cuando el cuarto está listo.
+- Si no hay WebGL, un archivo no baja o la escena no se puede armar, la página lo dice en
+  un mensaje que los lectores de pantalla anuncian (`role="status"`). Si lo que no baja
+  es un módulo, `room.js` no llega a correr, y el mensaje lo pone el `onerror` de su
+  `<script>`. El botón del fondo aparece recién cuando el cuarto está listo.
 - El monitor dibuja la forma de `dwindle_split.py`, de mi repo
   [kitty-estilo-hyprland](https://github.com/renZyntax/kitty-estilo-hyprland): cada
   línea es una barra con el color de su sintaxis, sin el texto. En el panel de la
@@ -352,8 +355,9 @@ carga sin JavaScript, consola y peso, y deja capturas para mirarlas.
   antes de partir el avatar.
 - Esa cifra se midió en diciembre de 2026, sin aplicar el cambio: falta probar que el
   cuarto se vea igual con él.
-- Si un módulo no se puede bajar, `room.js` no llega a correr y la página se queda en
-  «Cargando mi workspace…», sin decir qué pasó.
+- La página se queda en «Cargando mi workspace…» en dos casos: si un archivo se cuelga,
+  sin bajar ni fallar, y si el navegador no conoce los mapas de importación, como Safari
+  antes de la versión 16.4.
 - Three.js se pide sin huella: solo cambia al subir de versión.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
 - La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero

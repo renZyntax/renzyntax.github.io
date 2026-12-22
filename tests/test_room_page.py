@@ -6,9 +6,9 @@ ella con una sola tecla, pero no entra en los buscadores; pide Three.js con un m
 de importación que apunta a archivos publicados y, desde el 2026-12-21, cada módulo
 y cada modelo con la huella de su contenido en la dirección, para que el navegador
 no junte uno viejo de su caché con los nuevos; el botón del fondo empieza oculto, el
-lienzo lleva su descripción y el estado de carga se anuncia; sin JavaScript, la página
-lo dice; los modelos traen las piezas que la página ilumina, y la luz de la lámpara
-apunta al mismo punto que en scene/room.py.
+lienzo lleva su descripción y el estado de carga se anuncia; si un archivo no baja o
+no hay JavaScript, la página lo dice; los modelos traen las piezas que la página
+ilumina, y la luz de la lámpara apunta al mismo punto que en scene/room.py.
 
 El script que elige el fondo y las funciones de static/js/room-view.js se prueban con
 Node, en tests/room-page.test.mjs; lo que se mueve, en tests/room-motion.test.mjs. Que
@@ -74,6 +74,7 @@ CANVAS_LABEL = (
     "Stella anda por ahí."
 )
 LOADING_TEXT = "Cargando mi workspace…"
+FAILURE_TEXT = "No se pudo cargar mi workspace. Vuelve a intentarlo en un momento."
 NO_SCRIPT_TEXT = "Para ver mi workspace en 3D, activa JavaScript."
 
 # Cada href o src de la página.
@@ -223,7 +224,9 @@ def test_room_page_asks_its_files_from_root(room_html, site_dir):
     ]
     start_tags = get_start_tags(room_html)
     links = [attrs for tag, attrs in start_tags if tag == "link"]
-    scripts = [attrs for tag, attrs in start_tags if tag == "script" and "src" in attrs]
+    [module] = [
+        attrs for tag, attrs in start_tags if tag == "script" and "src" in attrs
+    ]
 
     for link in not_found_links:
         assert link in links, f"falta {link} de la 404"
@@ -232,7 +235,9 @@ def test_room_page_asks_its_files_from_root(room_html, site_dir):
         link.get("href") for link in links if link.get("rel") == "stylesheet"
     ]
     assert stylesheets == ["/css/site.css", "/css/room.css"]
-    assert scripts == [{"type": "module", "src": add_fingerprint("/js/room.js")}]
+    # Lo que hace su onerror se prueba con Node, en tests/room-page.test.mjs.
+    assert module.pop("onerror", None), "falta el aviso si un módulo no baja"
+    assert module == {"type": "module", "src": add_fingerprint("/js/room.js")}
     for url in HTML_URL.findall(room_html):
         assert url.startswith("/"), f"{url} no empieza en «/»"
         assert not url.startswith("//"), f"{url} apunta a otro sitio"
@@ -306,7 +311,15 @@ def test_room_page_controls_start_ready(room_html):
     tag, status = get_element(room_html, "room-status")
     assert tag == "p"
     assert status.get("role") == "status"
+    assert status.get("data-failure") == FAILURE_TEXT
     assert [text.strip() for text in STATUS_TEXT.findall(room_html)] == [LOADING_TEXT]
+
+
+def test_failure_text_is_written_once(room_html):
+    """El aviso está solo en la página: room.js y el onerror lo leen de ahí."""
+    assert room_html.count(FAILURE_TEXT) == 1
+    for path in (STATIC_DIR / "js").glob("*.js"):
+        assert FAILURE_TEXT not in path.read_text(encoding="utf-8"), path.name
 
 
 def test_theme_script_runs_before_styles(room_html):

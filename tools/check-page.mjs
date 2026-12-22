@@ -1,8 +1,9 @@
 /* Sirve dist/ por HTTP con un servidor propio, abre cada página en un navegador sin
    ventana y revisa desborde, letras, contraste, imágenes, los saltos de Stella, el
    movimiento del cuarto, enlaces, teclado, carga sin JavaScript, consola y peso comprimido
-   en celular y escritorio. De una dirección vieja, como /cuarto/, solo revisa que lleve a
-   la nueva. Deja capturas para mirarlas a ojo.
+   en celular y escritorio, y que el cuarto avise si uno de sus archivos no baja. De una
+   dirección vieja, como /cuarto/, solo revisa que lleve a la nueva. Deja capturas para
+   mirarlas a ojo.
 
    Usa un perfil desechable: no toca tu navegador de uso diario.
    Antes de correrlo, genera el sitio con:  .venv/bin/python build_site.py
@@ -55,6 +56,9 @@ const WEIGHT_LIMITS = {
 
 // Una dirección vieja trae este <meta>, que dice a dónde lleva (templates/redirect.html).
 const REDIRECT_META = /<meta http-equiv="refresh" content="0; url=([^"]+)">/;
+
+// Un módulo que room.js importa y un modelo: si no bajan, cada uno falla por su lado.
+const ROOM_FILES_TO_BLOCK = ["three.core.js", "avatar.glb"];
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -1159,6 +1163,30 @@ try {
     await send("Emulation.setScriptExecutionDisabled", { value: false });
   }
 
+  /** Si un archivo del cuarto no baja, la página lo dice y no se queda en «Cargando…». */
+  async function checkRoomFailure({ route, url }) {
+    if (!await evaluate(`document.getElementById("room") !== null`)) return;
+    await send("Network.enable");
+    await send("Network.setCacheDisabled", { cacheDisabled: true });
+    for (const file of ROOM_FILES_TO_BLOCK) {
+      await send("Network.setBlockedURLs", { urls: [`*/${file}*`] });
+      await open(url);
+      const state = await waitForRoom();
+      const { shown, expected } = await evaluate(`(() => {
+        const status = document.getElementById("room-status");
+        return { shown: status.hidden ? "" : status.textContent, expected: status.dataset.failure };
+      })()`);
+      check(
+        `${route}: si no baja ${file}, lo dice`,
+        state !== "yes" && Boolean(expected) && shown === expected,
+        `se lee «${shown}» (${state})`,
+      );
+    }
+    await send("Network.setBlockedURLs", { urls: [] });
+    await send("Network.setCacheDisabled", { cacheDisabled: false });
+    await send("Network.disable");
+  }
+
   async function measureWeight(pageUrl) {
     await send("Network.enable");
     await send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -1324,6 +1352,8 @@ try {
       problems.length === 0,
       uniqueProblems.join(" | "),
     );
+    // Va después de mirar la consola: un archivo bloqueado escribe errores en ella.
+    await checkRoomFailure(page);
     problems.length = 0;
   }
 

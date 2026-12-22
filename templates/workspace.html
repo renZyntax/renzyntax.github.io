@@ -33,7 +33,8 @@
 {% block after_styles %}
   <link rel="stylesheet" href="/css/room.css">
   <script type="importmap">{{ import_map | tojson }}</script>
-  <script type="module" src="{{ room_script }}"></script>
+  <!-- Si room.js o algo que importa no baja, room.js no llega a correr: avisa su onerror. -->
+  <script type="module" src="{{ room_script }}" onerror="const status = document.getElementById('room-status'); status.textContent = status.dataset.failure; document.body.dataset.error = 'module';"></script>
 {%- endblock %}
 
 {% block body_attributes %} class="room-page"{% endblock %}
@@ -48,7 +49,7 @@
   </header>
   <main class="room-stage">
     <canvas id="room" role="img" aria-label="Mi workspace en cubitos: estoy de espaldas, programando en mi Mac, y mi gata Stella anda por ahí."></canvas>
-    <p class="room-status" id="room-status" role="status">Cargando mi workspace…</p>
+    <p class="room-status" id="room-status" role="status" data-failure="No se pudo cargar mi workspace. Vuelve a intentarlo en un momento.">Cargando mi workspace…</p>
     <noscript><p class="room-status">Para ver mi workspace en 3D, activa JavaScript.</p></noscript>
   </main>
 {%- endblock %}
