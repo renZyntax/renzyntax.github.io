@@ -26,8 +26,13 @@ const STEP_LIFT = 2;
 const LONG_STEP = 7;
 // Cada zarpa sale cuando la anterior va por esta parte de su paso.
 const STEP_STAGGER = 0.6;
+// Al pararse, el cuerpo sube primero y después retroceden las patas; al sentarse o echarse,
+// al revés. Si el talón pasara pegado a una cadera baja, la rodilla daría un latigazo. Es la
+// parte del movimiento que uno espera al otro, si la cadera sube o baja `FULL_RISE` o más.
+const TRUNK_LEAD = 0.3;
+const FULL_RISE = 5;
 // En qué parte del movimiento la figura sentada reemplaza a los huesos.
-const SEATED_SHARE = 0.25;
+const SEATED_SHARE = 0.18;
 // La cola se adelanta al cuerpo: llega antes de que aparezca la de la figura entera.
 const TAIL_SHARE = 0.75;
 // Si tiene que girar más que esto para rodear el cuerpo, primero se alza.
@@ -91,14 +96,24 @@ export function planPose(from, to, seconds, root = from.root) {
   const steps = feet.filter(({ step }) => step > SMALLEST_STEP).map(({ paw }) => paw);
   const length = 1 / (1 + STEP_STAGGER * Math.max(steps.length - 1, 0));
 
+  // Cuánto espera cada uno: positivo, las patas al cuerpo; negativo, el cuerpo a las patas.
+  const rise = to.pelvis.at[1] - from.pelvis.at[1];
+  const lead = steps.length > 0 ? TRUNK_LEAD * clamp(rise / FULL_RISE, -1, 1) : 0;
+  const after = (share, wait) =>
+    clamp((share - Math.max(wait, 0)) / (1 - Math.abs(lead)), 0, 1);
+
   const placePaw = ({ paw, start, end, twist, step }, share, pose) => {
     const turn = steps.indexOf(paw);
     const own = turn < 0 ? share : clamp(share / length - turn * STEP_STAGGER, 0, 1);
     const eased = smooth(own);
     const lift = turn < 0 ? 0 : STEP_LIFT * Math.min(step / LONG_STEP, 1);
     const at = toBody(pose.root, mix(start, end, eased), SIZE);
+    // El talón sube y baja con la cadera (`pose` ya la trae), no con el paso: si no, la pata
+    // no alcanza su zarpa.
+    const { heel } = pose[paw];
     return {
       ...mixPoses(from[paw], to[paw], eased),
+      ...(heel === undefined ? {} : { heel }),
       at: add(at, [0, lift * Math.sin(Math.PI * own) ** 1.2, 0]),
       yaw: pawYaw(from, paw) + twist * eased - pose.root.yaw - pose[PAW_TRUNKS[paw]].yaw,
     };
@@ -110,7 +125,7 @@ export function planPose(from, to, seconds, root = from.root) {
       const share = clamp(time / seconds, 0, 1);
       if (share === 0) return from;
       if (share === 1) return goal;
-      const eased = smooth(share);
+      const eased = smooth(after(share, -lead));
       // De sentada a otra pose, la cola sale después, por la misma razón.
       const tailShare = from.seated > 0 ? share - (1 - TAIL_SHARE) : share;
       const pose = {
@@ -121,7 +136,7 @@ export function planPose(from, to, seconds, root = from.root) {
           to.seated * smooth(1 - (1 - share) / SEATED_SHARE),
       };
       pose.root.yaw = from.root.yaw + turned * eased;
-      for (const foot of feet) pose[foot.paw] = placePaw(foot, share, pose);
+      for (const foot of feet) pose[foot.paw] = placePaw(foot, after(share, lead), pose);
       return pose;
     },
   };

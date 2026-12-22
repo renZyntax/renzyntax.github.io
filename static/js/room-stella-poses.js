@@ -119,15 +119,19 @@ export const KNEAD = createPose({
   lids: 1,
 });
 
-/** Enroscada en su cama, con la nariz cerca de la cola. */
+/**
+ * Enroscada en su cama: el lomo sobre un círculo, con la cabeza encima de las zarpas y la
+ * cola alrededor. Las patas se hunden un poco en el cojín.
+ */
 export const CURL = createPose({
-  pelvis: { at: [-1.6, 3.6, -4.6], yaw: 20, pitch: 0, roll: 0 },
-  chest: { at: [3.4, 3.9, 3.4], yaw: -30, pitch: 0 },
-  head: { at: [-0.8, 4.4, 7.6], yaw: -118, pitch: -8, roll: 10 },
-  front: { at: [-0.6, ANKLE, 4.6], yaw: -90 },
-  frontRight: { at: [-1.4, ANKLE, 2.4], yaw: -100 },
-  hind: { at: [-3.2, ANKLE, 0.6], yaw: -40, heel: 4 },
-  hindRight: { at: [-5, ANKLE, -0.6], yaw: -20, heel: 4 },
-  tail: [[70, -22], [104, -14], [132, 0], [156, 0], [180, 0], [204, 0], [226, 0]],
+  pelvis: { at: [-1.3, 3.7, -5], yaw: 105, pitch: 6 },
+  chest: { at: [4.9, 4.6, 1.8], yaw: -20 },
+  head: { at: [0.4, 3.6, 5.2], yaw: -112, pitch: -6, roll: 14 },
+  front: { at: [0.6, ANKLE, 5.2], yaw: -60 },
+  frontRight: { at: [-0.6, ANKLE, 3], yaw: -50 },
+  hind: { at: [1.4, ANKLE, -4.2], yaw: -55, heel: 4 },
+  hindRight: { at: [-2.4, ANKLE, 0.6], yaw: -105, heel: 4 },
+  tail: [[148, -42], [173, -34], [198, -14], [223, 0], [248, 0], [273, 0], [298, 0]],
   lids: 1,
+  breath: 0.06,
 });
