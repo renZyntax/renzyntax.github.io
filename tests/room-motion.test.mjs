@@ -1,20 +1,28 @@
 // Pruebas del movimiento de /cuarto/ que corren con Node:  node --test "tests/*.test.mjs"
-// Comprueban lo que pide la Fase 6 en su primer paso: la pantalla que se va escribiendo
-// (static/js/room-monitor.js), los ratos en que mi avatar teclea (room-avatar.js), el
-// vapor del café (room-steam.js) y los cuadros por segundo de ?medir (frameRate, en
-// room-view.js). Que la página se mueva de verdad, y que quede quieta si el equipo pide
-// menos movimiento, lo revisa tools/check-page.mjs en un navegador.
+// Comprueban lo que pide la Fase 6 en sus dos primeros pasos: la pantalla que se va
+// escribiendo (static/js/room-monitor.js), lo que hace mi avatar y cuándo
+// (room-avatar.js), que su brazo llegue a la taza y a la boca sin atravesar nada
+// (room-arm.js, con los modelos de static/models/), el vapor del café (room-steam.js) y
+// los cuadros por segundo de ?medir (frameRate, en room-view.js). Que la página se mueva
+// de verdad, y que quede quieta si el equipo pide menos movimiento, lo revisa
+// tools/check-page.mjs en un navegador.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const JS_DIR = new URL("../static/js/", import.meta.url);
+const MODELS_DIR = new URL("../static/models/", import.meta.url);
+const THREE = await import(
+  new URL("../static/vendor/three/build/three.core.js", import.meta.url)
+);
 const { CODE_LINES } = await import(new URL("monitor-code.js", JS_DIR));
 const monitor = await import(new URL("room-monitor.js", JS_DIR));
 const avatar = await import(new URL("room-avatar.js", JS_DIR));
+const { placeAvatar } = await import(new URL("room-arm.js", JS_DIR));
 const steam = await import(new URL("room-steam.js", JS_DIR));
-const { frameRate } = await import(new URL("room-view.js", JS_DIR));
+const view = await import(new URL("room-view.js", JS_DIR));
+const { frameRate } = view;
 
 const FRAME = 1 / 60;
 const [EDITOR, ...TERMINALS] = monitor.PANELS;
@@ -44,7 +52,7 @@ function press(cursor, keys, lines = SMALL_FILE) {
   return [line, column];
 }
 
-for (const name of ["room-monitor.js", "room-avatar.js", "room-steam.js"]) {
+for (const name of ["room-monitor.js", "room-avatar.js", "room-arm.js", "room-steam.js"]) {
   test(`${name} no importa nada`, () => {
     assert.doesNotMatch(readFileSync(new URL(name, JS_DIR), "utf8"), /^\s*import\b/m);
   });
@@ -219,6 +227,328 @@ test("los ratos no se repiten como un ciclo", () => {
   for (let period = 1; period <= 12; period += 1) {
     const repeated = lengths.slice(period, period + 24).filter((length, i) => length === lengths[i]);
     assert.ok(repeated.length < 12, `se repite cada ${period} ratos`);
+  }
+});
+
+/** Lo que hace mi avatar en cada cuadro, desde que se abre la página. */
+function* playAvatar(seconds, seed = 21) {
+  const random = createRandom(seed);
+  let state = avatar.startAvatar(random);
+  for (let i = 0; i < seconds / FRAME; i += 1) {
+    yield { state, pose: avatar.avatarPose(state), time: i * FRAME };
+    state = avatar.advanceAvatar(state, FRAME, random);
+  }
+}
+
+/** Los cuadros de sus primeros sorbos, con un segundo antes y otro después. */
+function recordSips(seconds = 100, seed = 21) {
+  const frames = [...playAvatar(seconds, seed)];
+  const isSipping = frames.map(({ state }) => state.sipSeconds !== null);
+  return frames.filter((_, i) => isSipping.slice(Math.max(i - 60, 0), i + 60).includes(true));
+}
+
+test("mi avatar toma café a cada rato, siempre desde una pausa, y no teclea mientras", () => {
+  const sips = [];
+  let previous = null;
+  for (const { state, time } of playAvatar(3600)) {
+    if (state.sipSeconds !== null) {
+      assert.ok(!avatar.isTyping(state), "teclea con la taza en la mano");
+      if (previous.sipSeconds === null) sips.push({ start: time });
+      sips.at(-1).end = time;
+      assert.ok(!state.rhythm.isTyping, "soltó el teclado a media línea");
+    } else if (previous?.sipSeconds != null) {
+      assert.ok(avatar.isTyping(state), "al dejar la taza, vuelve a teclear");
+    }
+    previous = state;
+  }
+  assert.ok(sips[0].start >= 4 && sips[0].start <= 14, `el primero, a los ${sips[0].start} s`);
+  assert.ok(sips.length > 40, `${sips.length} sorbos en una hora`);
+  sips.slice(0, -1).forEach(({ start, end }, i) => {
+    const wait = sips[i + 1].start - end;
+    assert.ok(end - start > 5 && end - start < 8, `un sorbo de ${end - start} s`);
+    assert.ok(wait >= 22 && wait <= 58, `esperó ${wait} s`);
+  });
+});
+
+test("mi avatar teclea con las dos manos, a destiempo, y en las pausas las deja quietas", () => {
+  const taps = { leftTap: 0, rightTap: 0 };
+  const seen = { together: 0, frames: 0 };
+  let typed = 0;
+  let quiet = 0;
+  let previous = null;
+  for (const { state, pose } of playAvatar(600)) {
+    quiet = avatar.isTyping(state) ? 0 : quiet + FRAME;
+    if (avatar.isTyping(state)) typed += FRAME;
+    for (const hand of ["leftTap", "rightTap"]) {
+      const { lift, shift } = pose[hand];
+      assert.ok(lift >= 0 && lift <= 9, `los dedos a ${lift}°: bajo 0 atraviesan las teclas`);
+      assert.ok(Math.abs(shift) <= 0.02, `la mano se corrió ${shift} m`);
+      if (quiet > 0.5) assert.deepEqual([lift, Math.abs(shift)], [0, 0], "se mueve en la pausa");
+      if (previous && lift > 2 && previous[hand].lift <= 2) taps[hand] += 1;
+    }
+    if (avatar.isTyping(state)) {
+      seen.frames += 1;
+      if (Math.abs(pose.leftTap.lift - pose.rightTap.lift) < 1) seen.together += 1;
+    }
+    previous = pose;
+  }
+  for (const count of Object.values(taps)) {
+    assert.ok(count / typed > 4 && count / typed < 6, `${count / typed} teclas por segundo`);
+  }
+  assert.ok(seen.together / seen.frames < 0.4, "las dos manos suben a la vez");
+});
+
+test("el vapor se apaga antes de que levante la taza y vuelve cuando la deja", () => {
+  let sawSteamBack = false;
+  for (const { state, pose } of recordSips()) {
+    assert.ok(pose.steam >= 0 && pose.steam <= 1);
+    if (pose.carry > 0) assert.equal(pose.steam, 0, "echa vapor sin la taza");
+    if (state.sipSeconds === null && pose.steam === 1) sawSteamBack = true;
+  }
+  assert.ok(sawSteamBack);
+  const sizes = PUFFS.map((index) => steam.steamPuff(index, 1.3, 0.001).size);
+  assert.ok(sizes.every((size) => size > 0 && size < 0.001), "apagado, no se ve ni mide 0");
+});
+
+/** Las mallas de un .glb: dónde va cada nodo, sus vértices y sus triángulos. */
+function readModel(name) {
+  const file = readFileSync(new URL(name, MODELS_DIR));
+  const jsonBytes = file.readUInt32LE(12);
+  const gltf = JSON.parse(file.toString("utf8", 20, 20 + jsonBytes));
+  const read = (index, width) => {
+    const { bufferView, byteOffset = 0, componentType, count } = gltf.accessors[index];
+    const start = 28 + jsonBytes + (gltf.bufferViews[bufferView].byteOffset ?? 0) + byteOffset;
+    const Numbers = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[componentType];
+    const bytes = file.subarray(start, start + count * width * Numbers.BYTES_PER_ELEMENT);
+    return new Numbers(new Uint8Array(bytes).buffer);
+  };
+  return Object.fromEntries(gltf.nodes.map(({ name: node, mesh, translation = [0, 0, 0] }) => {
+    const [{ attributes, indices }] = gltf.meshes[mesh].primitives;
+    const numbers = read(attributes.POSITION, 3);
+    const corners = Array.from({ length: numbers.length / 3 }, (_, i) =>
+      new THREE.Vector3().fromArray(numbers, i * 3));
+    const unique = new Map(corners.map((corner) => [corner.toArray().join(), corner]));
+    return [node, { translation, corners, indices: read(indices, 1), points: [...unique.values()] }];
+  }));
+}
+
+const ROOM = readModel("cuarto.glb");
+const BODY = readModel("avatar.glb");
+const JOINTS = Object.fromEntries(
+  Object.entries(BODY).map(([name, { translation }]) => [name, translation]),
+);
+const inRoom = ({ translation, points }) =>
+  points.map((point) => point.clone().add(new THREE.Vector3(...translation)));
+const MUG_BOX = new THREE.Box3().setFromPoints(inRoom(ROOM.mug));
+const MUG_SIZE = (() => {
+  const { min, max } = MUG_BOX;
+  const radius = (max.z - min.z) / 2;
+  return { base: [min.x + radius, min.y, min.z + radius], height: max.y - min.y, radius };
+})();
+const REST = { joints: JOINTS, mug: MUG_SIZE };
+const MUG_BASE = new THREE.Vector3(...MUG_SIZE.base);
+// Los vértices de lo que se mueve, desde el punto sobre el que gira.
+const MOVING = {
+  ...Object.fromEntries(
+    Object.entries(BODY).filter(([name]) => name !== "body").map(([name, { points }]) => [name, points]),
+  ),
+  mug: inRoom(ROOM.mug).map((point) => point.sub(MUG_BASE)),
+};
+
+const toTurn = ({ turn }) => new THREE.Quaternion(...turn);
+/** Pasa puntos de una parte al cuarto, igual que lo hace Three.js en la página. */
+function putInRoom(points, place) {
+  const turn = toTurn(place);
+  const move = new THREE.Vector3(...place.position);
+  return points.map((point) => point.clone().applyQuaternion(turn).add(move));
+}
+
+test("quieto, mi avatar y su taza quedan tal como salen del modelo", () => {
+  const places = placeAvatar(REST, avatar.STILL_POSE);
+
+  assert.deepEqual(Object.keys(places).sort(), Object.keys(MOVING).sort());
+  for (const [name, place] of Object.entries(places)) {
+    const rest = name === "mug" ? MUG_SIZE.base : JOINTS[name];
+    const gap = new THREE.Vector3(...place.position).distanceTo(new THREE.Vector3(...rest));
+    assert.ok(gap < 1e-9, `${name} se corrió ${gap} m`);
+    assert.ok(toTurn(place).angleTo(new THREE.Quaternion()) < 1e-6, `${name} giró`);
+  }
+});
+
+test("los huesos no se estiran y las manos no se sueltan de los brazos", () => {
+  const span = (a, b) => new THREE.Vector3(...a).distanceTo(new THREE.Vector3(...b));
+  for (const { pose } of recordSips()) {
+    const places = placeAvatar(REST, pose);
+    for (const side of ["left", "right"]) {
+      const [arm, forearm, hand] = ["arm", "forearm", "hand"].map((part) => `${side}_${part}`);
+      for (const [from, to] of [[arm, forearm], [forearm, hand]]) {
+        const bone = new THREE.Vector3(...JOINTS[to]).sub(new THREE.Vector3(...JOINTS[from]));
+        const [end] = putInRoom([bone], places[from]);
+        const gap = end.distanceTo(new THREE.Vector3(...places[to].position));
+        assert.ok(gap < 1e-6, `${to} quedó a ${gap} m de ${from}`);
+      }
+      const length = span(JOINTS[arm], JOINTS[forearm]) + span(JOINTS[forearm], JOINTS[hand]);
+      const reach = span(places[arm].position, places[hand].position);
+      assert.ok(reach < 0.98 * length, `el brazo, estirado al ${(100 * reach) / length} %`);
+    }
+  }
+});
+
+test("la taza va pegada a la mano y, al tomar, su borde toca la boca", () => {
+  const middle = new THREE.Vector3(0, MUG_SIZE.height / 2, 0);
+  const rim = MOVING.mug.filter(({ y }) => y > MUG_SIZE.height - 0.001);
+  // La boca, en la cara: 3 cm sobre el cuello y 12 cm delante de él.
+  const mouth = new THREE.Vector3(0, 0.03, -0.12);
+  let grip = null;
+  let sipped = 0;
+  for (const { pose } of recordSips()) {
+    const places = placeAvatar(REST, pose);
+    if (pose.carry > 0) {
+      const [center] = putInRoom([middle], places.mug);
+      const inHand = center
+        .sub(new THREE.Vector3(...places.right_hand.position))
+        .applyQuaternion(toTurn(places.right_hand).invert());
+      grip ??= inHand;
+      assert.ok(inHand.distanceTo(grip) < 0.001, "la taza se corre en la mano");
+    } else {
+      assert.deepEqual(places.mug.position, MUG_SIZE.base, "la taza se mueve sola");
+    }
+    if (pose.tilt === 1) {
+      sipped += 1;
+      const [lips] = putInRoom([mouth], places.head);
+      const gap = Math.min(...putInRoom(rim, places.mug).map((point) => point.distanceTo(lips)));
+      assert.ok(gap < 0.015, `el borde quedó a ${(gap * 100).toFixed(1)} cm de la boca`);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(toTurn(places.mug));
+      assert.ok(up.y < 0.95 && up.z > 0, "la taza no se inclina hacia él");
+    }
+  }
+  assert.ok(sipped > 30, `solo tomó ${sipped} cuadros`);
+});
+
+const cellKey = (a, b) => `${Math.floor(a * 100 + 1e-4)},${Math.floor(b * 100 + 1e-4)}`;
+
+/** Tramos llenos de la cabeza a lo largo de z, por cada cubito de 1 cm en (x, y). */
+function readHeadColumns() {
+  const { corners, indices } = BODY.head;
+  const columns = new Map();
+  for (let i = 0; i < indices.length; i += 6) {
+    // Dos triángulos seguidos son una cara: se toman las que miran a lo largo de z.
+    const box = new THREE.Box3().setFromPoints(
+      Array.from(indices.subarray(i, i + 6), (index) => corners[index]),
+    );
+    if (box.max.z - box.min.z > 1e-5) continue;
+    const key = cellKey(box.min.x, box.min.y);
+    columns.set(key, [...(columns.get(key) ?? []), box.min.z].sort((a, b) => a - b));
+  }
+  return columns;
+}
+
+/** El valor extremo de una medida por cada cubito que tocan los puntos. */
+function mapCells(points, keyOf, valueOf, pick) {
+  const cells = new Map();
+  for (const point of points) {
+    for (const [da, db] of [[0, 0], [-0.01, 0], [0, -0.01], [-0.01, -0.01]]) {
+      const key = keyOf(point, da, db);
+      cells.set(key, pick(cells.get(key) ?? valueOf(point), valueOf(point)));
+    }
+  }
+  return cells;
+}
+
+test("el brazo y la taza no atraviesan nada en todo el sorbo", () => {
+  const lamp = new THREE.Box3().setFromPoints([...inRoom(ROOM.lamp), ...inRoom(ROOM.lamp_bulb)]);
+  const desk = new THREE.Box3().setFromPoints(inRoom(ROOM.desk));
+  const onDesk = mapCells(
+    [...inRoom(ROOM.mouse), ...inRoom(ROOM.keyboard)],
+    ({ x, z }, dx, dz) => cellKey(x + dx, z + dz),
+    ({ y }) => y,
+    Math.max,
+  );
+  const chest = mapCells(
+    inRoom(BODY.body).filter(({ y }) => y > 0.8),
+    ({ x, y }, dx, dy) => cellKey(x + dx, y + dy),
+    ({ z }) => z,
+    Math.min,
+  );
+  const head = readHeadColumns();
+  assert.ok(head.size > 200 && [...head.values()].every(({ length }) => length % 2 === 0));
+
+  /** Cuánto se mete un punto en cada cosa, en metros. */
+  function depths(point, headPlace) {
+    const { x, y, z } = point;
+    const isOverDesk = z < desk.max.z && x > desk.min.x && x < desk.max.x;
+    const local = point
+      .clone()
+      .sub(new THREE.Vector3(...headPlace.position))
+      .applyQuaternion(toTurn(headPlace).invert());
+    const spans = head.get(cellKey(local.x, local.y)) ?? [];
+    const inHead = spans.map((start, i) =>
+      i % 2 === 0 ? Math.min(local.z - start, spans[i + 1] - local.z) : 0);
+    return {
+      "la mesa": isOverDesk && y > 0.7 ? desk.max.y - y : 0,
+      "el mouse o el teclado": isOverDesk ? (onDesk.get(cellKey(x, z)) ?? 0) - y : 0,
+      "la lámpara": lamp.containsPoint(point) ? lamp.max.z - z : 0,
+      "la cabeza": Math.max(...inHead, 0),
+      "el pecho": z < 1.05 ? z - (chest.get(cellKey(x, y)) ?? Infinity) : 0,
+    };
+  }
+
+  // Los labios se apoyan en el borde: por eso la taza puede entrar algo más de medio cm.
+  const allowed = { mug: 0.007, right_hand: 0.002, right_forearm: 0.002 };
+  for (const { state, pose } of recordSips(45)) {
+    const places = placeAvatar(REST, pose);
+    for (const [name, limit] of Object.entries(allowed)) {
+      for (const point of putInRoom(MOVING[name], places[name])) {
+        for (const [thing, depth] of Object.entries(depths(point, places.head))) {
+          const at = `a los ${state.sipSeconds?.toFixed(2)} s del sorbo`;
+          assert.ok(depth <= limit, `${name} entra ${(depth * 100).toFixed(1)} cm en ${thing} ${at}`);
+        }
+      }
+    }
+  }
+});
+
+test("nada salta: en un cuadro, ninguna parte se mueve más de 2.5 cm", () => {
+  const corners = Object.fromEntries(
+    Object.entries(MOVING).map(([name, points]) => {
+      const { min, max } = new THREE.Box3().setFromPoints(points);
+      return [name, [min, max, new THREE.Vector3(min.x, max.y, min.z)]];
+    }),
+  );
+  let previous = null;
+  for (const { pose } of playAvatar(60)) {
+    const places = placeAvatar(REST, pose);
+    const now = Object.entries(corners).flatMap(([name, points]) =>
+      putInRoom(points, places[name]).map((corner) => ({ name, corner })));
+    now.forEach(({ name, corner }, i) => {
+      const moved = previous ? corner.distanceTo(previous[i].corner) : 0;
+      assert.ok(moved < 0.025, `${name} se movió ${(moved * 100).toFixed(1)} cm en un cuadro`);
+    });
+    previous = now;
+  }
+});
+
+test("las caras que el modelo no trae nunca dan a la cámara", () => {
+  const cameras = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((p) => new THREE.Vector3(
+    ...view.cameraOffset(
+      view.BASE_AZIMUTH + a * view.MAX_AZIMUTH_OFFSET,
+      view.BASE_POLAR + p * view.MAX_POLAR_OFFSET,
+      1,
+    ),
+  )));
+  const missing = { head: [[-1, 0, 0], [0, -1, 0]] };
+  for (const part of ["left_arm", "left_forearm", "left_hand"]) {
+    missing[part] = [[-1, 0, 0], [0, -1, 0], [0, 0, -1]];
+  }
+  for (const { pose } of playAvatar(120)) {
+    const places = placeAvatar(REST, pose);
+    for (const [name, sides] of Object.entries(missing)) {
+      for (const side of sides) {
+        const normal = new THREE.Vector3(...side).applyQuaternion(toTurn(places[name]));
+        const seen = Math.max(...cameras.map((camera) => camera.dot(normal)));
+        assert.ok(seen < 0, `${name} muestra el lado ${side}`);
+      }
+    }
   }
 });
 

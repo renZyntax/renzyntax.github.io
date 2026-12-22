@@ -1,13 +1,20 @@
 // Escena 3D de /cuarto/: carga cuarto.glb y avatar.glb, enciende la lámpara y el
 // monitor de noche, cambia de tema, gira suavemente la cámara con el cursor y mueve lo
-// que se mueve: el código de la pantalla y el vapor del café. Con
+// que se mueve: mi avatar, el código de la pantalla, la taza y el vapor del café. Con
 // prefers-reduced-motion: reduce, todo se queda quieto.
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CODE_LINES } from "./monitor-code.js";
-import { advanceRhythm, startRhythm } from "./room-avatar.js";
+import { placeAvatar } from "./room-arm.js";
+import {
+  STILL_POSE,
+  advanceAvatar,
+  avatarPose,
+  isTyping,
+  startAvatar,
+} from "./room-avatar.js";
 import {
   PANELS,
   SCREEN_HEIGHT,
@@ -49,6 +56,19 @@ const PANEL_RADIUS = 6;
 const STEAM_COLOR = "#f4f1ea";
 // El café queda 2 cm por debajo del borde de la taza (_build_mug, en scene/room.py).
 const COFFEE_DEPTH = 0.02;
+// La sombra de la taza en la mesa: hasta dónde llega, y su negro del centro al borde.
+// Copia la que se calcula al armar el modelo, que aquí se quedaría sin la taza.
+const SHADOW_REACH = 0.16;
+const SHADOW_STOPS = [
+  [0, 0.27],
+  [0.29, 0.26],
+  [0.38, 0.16],
+  [0.5, 0.08],
+  [0.68, 0.03],
+  [1, 0],
+];
+// A esta altura de la mesa, la taza ya no le hace sombra.
+const SHADOW_HEIGHT = 0.12;
 const RATE_REFRESH_MS = 500;
 
 const CODE_COLORS = {
@@ -147,25 +167,91 @@ function createMonitorScreen() {
   };
 }
 
-/** Crea el vapor sobre el café: cubitos iguales que se mueven en una sola llamada. */
-function createSteam(mug) {
+/** Mide la taza en la mesa: el centro de su fondo, su alto y su radio. */
+function measureMug(mug) {
   const { min, max } = new THREE.Box3().setFromObject(mug);
-  // El asa sale hacia x: el centro de la taza se mide con su fondo, que es redondo.
+  // El asa sale hacia x: el radio se mide a lo largo de z.
   const radius = (max.z - min.z) / 2;
+  return {
+    base: [min.x + radius, min.y, min.z + radius],
+    height: max.y - min.y,
+    radius,
+  };
+}
+
+/** Crea una sombra redonda y suave para algo que se mueve. */
+function createSoftShadow() {
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = 128;
+  shadowCanvas.height = 128;
+  const ctx = shadowCanvas.getContext("2d");
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [stop, alpha] of SHADOW_STOPS) {
+    gradient.addColorStop(stop, `rgba(0, 0, 0, ${alpha})`);
+  }
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(SHADOW_REACH * 2, SHADOW_REACH * 2).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(shadowCanvas),
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+}
+
+/**
+ * Prepara lo que mueve mi avatar: las partes de su cuerpo y la taza con su sombra.
+ * Devuelve cómo ponerlo todo en una pose.
+ */
+function createPoser(scene, avatarModel, mug, mugSize) {
+  const parts = Object.fromEntries(
+    avatarModel.children.map((part) => [part.name, part]),
+  );
+  const joints = Object.fromEntries(
+    avatarModel.children.map((part) => [part.name, part.position.toArray()]),
+  );
+  // La taza gira sobre el centro de su fondo, que no es el centro de su malla.
+  parts.mug = new THREE.Group();
+  parts.mug.position.fromArray(mugSize.base);
+  const shadow = createSoftShadow();
+  scene.add(parts.mug, shadow);
+  parts.mug.attach(mug);
+
+  return (pose) => {
+    const places = placeAvatar({ joints, mug: mugSize }, pose);
+    for (const [name, { position, turn }] of Object.entries(places)) {
+      parts[name].position.fromArray(position);
+      parts[name].quaternion.fromArray(turn);
+    }
+    const [x, y, z] = places.mug.position;
+    const deskHeight = mugSize.base[1];
+    // Medio milímetro sobre la mesa, para que no parpadee contra ella.
+    shadow.position.set(x, deskHeight + 0.0005, z);
+    shadow.material.opacity = Math.max(1 - (y - deskHeight) / SHADOW_HEIGHT, 0);
+  };
+}
+
+/** Crea el vapor sobre el café: cubitos iguales que se mueven en una sola llamada. */
+function createSteam({ base, height }) {
   const steam = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: STEAM_COLOR, roughness: 1 }),
     PUFF_COUNT,
   );
-  steam.position.set(min.x + radius, max.y - COFFEE_DEPTH, min.z + radius);
+  steam.position.set(base[0], base[1] + height - COFFEE_DEPTH, base[2]);
   steam.frustumCulled = false;
 
   const matrix = new THREE.Matrix4();
   return {
     mesh: steam,
-    show(seconds) {
+    show(seconds, strength) {
+      steam.visible = strength > 0;
       for (let index = 0; index < PUFF_COUNT; index += 1) {
-        const { x, y, z, size } = steamPuff(index, seconds);
+        const { x, y, z, size } = steamPuff(index, seconds, strength);
         matrix.makeScale(size, size, size).setPosition(x, y, z);
         steam.setMatrixAt(index, matrix);
       }
@@ -335,8 +421,10 @@ async function initRoom() {
   }
 
   const mug = roomModel.getObjectByName("mug");
-  const steam = mug ? createSteam(mug) : null;
-  if (steam) scene.add(steam.mesh);
+  const mugSize = measureMug(mug);
+  const showPose = createPoser(scene, avatarModel, mug, mugSize);
+  const steam = createSteam(mugSize);
+  scene.add(steam.mesh);
 
   const roomBox = new THREE.Box3().setFromObject(roomModel);
   const centerVec = roomBox.getCenter(new THREE.Vector3());
@@ -360,7 +448,7 @@ async function initRoom() {
   let frameId = null;
   let lastFrameTime = 0;
   let sceneSeconds = 0;
-  let rhythm = startRhythm(Math.random);
+  let avatar = startAvatar(Math.random);
   let writing = startWriting();
   const rateLabel = createRateLabel(canvas.parentElement);
 
@@ -425,14 +513,16 @@ async function initRoom() {
     renderer.render(scene, camera);
   }
 
-  /** Avanza lo que se mueve en la escena: lo que se escribe y el vapor. */
+  /** Avanza lo que se mueve en la escena: mi avatar, lo que escribe y su café. */
   function moveScene(seconds) {
     sceneSeconds += seconds;
-    rhythm = advanceRhythm(rhythm, seconds, Math.random);
-    const written = advanceWriting(CODE_LINES, writing, seconds, rhythm.isTyping);
+    avatar = advanceAvatar(avatar, seconds, Math.random);
+    const written = advanceWriting(CODE_LINES, writing, seconds, isTyping(avatar));
     if (screen && hasChanged(writing, written)) screen.show(written);
     writing = written;
-    steam?.show(sceneSeconds);
+    const pose = avatarPose(avatar);
+    showPose(pose);
+    steam.show(sceneSeconds, pose.steam);
   }
 
   function step(now) {
@@ -453,7 +543,7 @@ async function initRoom() {
     targetPolar = 0;
   }
 
-  /** Deja la escena como una foto: la pantalla llena, sin vapor y la cámara de frente. */
+  /** Deja la escena como una foto: él en su sitio, la pantalla llena y sin vapor. */
   function showStillScene() {
     cancelAnimationFrame(frameId);
     frameId = null;
@@ -461,7 +551,8 @@ async function initRoom() {
     currentAzimuth = 0;
     currentPolar = 0;
     screen?.show(stillWriting(PANELS[0]));
-    if (steam) steam.mesh.visible = false;
+    showPose(STILL_POSE);
+    steam.mesh.visible = false;
     rateLabel?.showStill();
     render();
   }
@@ -469,7 +560,6 @@ async function initRoom() {
   /** Echa a andar la escena. El navegador para el bucle si la pestaña no se ve. */
   function startMotion() {
     screen?.show(writing);
-    if (steam) steam.mesh.visible = true;
     moveScene(0);
     render();
     lastFrameTime = performance.now();

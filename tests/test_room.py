@@ -211,6 +211,25 @@ def test_mug_is_next_to_the_mouse(boxes):
     assert boxes["desk"][1][2] - mug_high[2] > 4, "queda al borde de la mesa"
 
 
+def test_mug_leaves_no_shadow_painted_on_the_desk(glb, boxes):
+    """Debajo y alrededor de la taza, la mesa sale tan clara como en un sitio vacío.
+
+    El avatar la levanta para tomar, y una sombra pintada se quedaría ahí sola: la que
+    va con la taza la pone la página.
+    """
+    node = get_node(glb, "desk")
+    attributes = glb.meshes[node.mesh].primitives[0].attributes
+    corners = to_room_cm(node, read_accessor(glb, attributes.POSITION).astype(float))
+    light = read_accessor(glb, attributes.COLOR_0)[:, :3].sum(axis=1, dtype=float)
+
+    mug_low, mug_high = boxes["mug"]
+    is_top = np.isclose(corners[:, 1], DESK_TOP)
+    is_near = ((corners >= mug_low - 2) & (corners <= mug_high + 2)).all(axis=1)
+    near = light[is_top & is_near]
+    assert len(near) > 20
+    assert near.min() > 0.9 * light[is_top].max()
+
+
 def test_pieces_do_not_overlap(boxes):
     """Ninguna pieza se mete en otra, salvo las que van una dentro de otra.
 

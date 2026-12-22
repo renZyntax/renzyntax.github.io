@@ -23,8 +23,9 @@ function noise(seed) {
 /**
  * Lugar y lado de un cubito de vapor a los `seconds` segundos, desde el centro del café.
  * Cada uno sube a su paso y en cada subida se mece distinto: así no se nota un ciclo.
+ * Con menos `strength` (de 0 a 1) los cubitos se achican, para apagar el vapor de a pocos.
  */
-export function steamPuff(index, seconds) {
+export function steamPuff(index, seconds, strength = 1) {
   const riseSeconds = RISE_SECONDS * (0.85 + 0.3 * noise(index));
   const rises = seconds / riseSeconds + index / PUFF_COUNT;
   const rise = Math.floor(rises);
@@ -42,6 +43,6 @@ export function steamPuff(index, seconds) {
     x: side,
     y: RISE_HEIGHT * progress,
     z: -side,
-    size: Math.max(PUFF_SIZE * scale, MIN_SIZE),
+    size: Math.max(PUFF_SIZE * scale * strength, MIN_SIZE),
   };
 }

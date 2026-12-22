@@ -38,6 +38,10 @@ LAMP_TARGET = (140.0, float(DESK_TOP), 48.0)
 # estirarse del todo y, desde la cámara, la taza no tapa el mouse.
 MUG_AXIS = (161, 60)
 
+# Lo que se mueve no pinta su sombra en lo demás: se quedaría ahí cuando se va. La de la
+# taza la pone room.js, y va con ella.
+MOVING_PIECES = frozenset({"mug"})
+
 # Colores sRGB (de 0 a 1) de cada elemento del cuarto.
 FLOOR_TONES = np.array(
     [
@@ -466,9 +470,11 @@ def build_pieces() -> list[pieces.Piece]:
 
 
 @functools.cache
-def _cached_pieces() -> tuple[tuple[pieces.Piece, pieces.Point3, pieces.Point3], ...]:
+def _still_pieces() -> tuple[tuple[pieces.Piece, pieces.Point3, pieces.Point3], ...]:
     entries = []
     for piece in build_pieces():
+        if piece.name in MOVING_PIECES:
+            continue
         low = (
             min(part.low[0] for part in piece.parts),
             min(part.low[1] for part in piece.parts),
@@ -498,12 +504,12 @@ def _piece_room_distance(piece: pieces.Piece, points: np.ndarray) -> np.ndarray:
 
 
 def scene_distance(points: np.ndarray) -> np.ndarray:
-    """Menor distancia desde puntos del cuarto (cm) a las piezas y a Stella."""
+    """Menor distancia desde puntos del cuarto (cm) a lo que está quieto y a Stella."""
     points = np.asarray(points)
     dtype = points.dtype if np.issubdtype(points.dtype, np.floating) else np.float64
     flat = points.astype(dtype, copy=False).reshape(-1, 3)
     result = np.full(len(flat), np.inf, dtype=dtype)
-    for piece, low, high in _cached_pieces():
+    for piece, low, high in _still_pieces():
         box_dist = sdf.box(flat, low, high)
         near = box_dist <= ROOM_SHADOW_REACH
         if np.any(near):

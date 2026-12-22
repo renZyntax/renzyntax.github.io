@@ -18,8 +18,8 @@ Stella. Por eso pide cuatro cosas:
 
 Hoy el sitio tiene la portada simple, cinco páginas (Sobre mí, Proyectos, Certificados,
 Habilidades y Eventos), la 404 y el cuarto en `/cuarto/`, al que lleva la tecla «Mi
-workspace en 3D» de la portada. Ahí ya se mueven la pantalla, que se va escribiendo, y el
-vapor del café; mi avatar y Stella todavía están quietos.
+workspace en 3D» de la portada. Ahí mi avatar teclea, mira la pantalla, que se va
+escribiendo, y cada cierto tiempo toma café; Stella todavía está quieta.
 
 ## Vista general
 
@@ -69,7 +69,8 @@ sigue en pie.
 | `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara y lo que se anima |
 | `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre, los dos fondos y los cuadros por segundo |
 | `static/js/room-monitor.js` | Cálculos puros de la pantalla: sus paneles, lo que se va escribiendo y el cursor |
-| `static/js/room-avatar.js` | Cálculos puros de lo que hace mi avatar: por ahora, los ratos en que teclea |
+| `static/js/room-avatar.js` | Cálculos puros de lo que hace mi avatar y cuándo: teclear, mirar la pantalla y tomar café |
+| `static/js/room-arm.js` | Cálculos puros de dónde va cada parte de su cuerpo y su taza en cada momento |
 | `static/js/room-steam.js` | Cálculo puro del vapor del café |
 | `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
 | `static/js/stella.js` | El salto de Stella en las páginas: mira el scroll, la cambia de línea y anima su dibujo |
@@ -173,7 +174,8 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
    las tres que ve la cámara; Stella, la taza y el brazo derecho del avatar llevan
    todas, porque giran. Cada esquina trae su sombra ya
    calculada, más oscura cuanto más cubitos la rodean: es *oclusión ambiental*
-   horneada (baked) en el color.
+   horneada (baked) en el color. La de la taza sobre la mesa la pone `room.js`: una
+   pintada se quedaría ahí cuando él la levanta.
 5. `skill_logos.py` pega los logos de Habilidades como imágenes planas, 1 mm delante
    de cada cubo, con la misma sombra que su cara.
 6. `gltf.py` escribe todo en formato glTF binario (`.glb`) con pygltflib: un nodo por
@@ -247,6 +249,9 @@ Cada regla tiene una revisión que falla si se rompe:
   (`test_room.py`).
 - Quietas, las partes del avatar muestran las mismas caras que el avatar en una sola
   pieza, y donde se juntan se meten una en la otra (`test_avatar.py`).
+- En todo el sorbo, los brazos no se estiran, la taza va pegada a la mano y llega a la
+  boca, y nada atraviesa la mesa, el mouse, la lámpara, la cabeza ni el pecho
+  (`room-motion.test.mjs`, con los cubitos de los modelos).
 - Los modelos salen idénticos cada vez que se arman (`test_room.py`, `test_avatar.py` y
   `test_scene.py`). Esto se llama *armado reproducible*.
 - El peso comprimido no pasa los topes de «Qué resuelve» (`tools/check-page.mjs`, en
@@ -262,9 +267,10 @@ solo puede leer el repo, y los permisos para publicar van solo en la segunda: es
 turno.
 
 Las pruebas son la especificación: el docstring de cada archivo de `tests/` dice qué
-exige. `room-view.js`, `room-monitor.js`, `room-avatar.js` y `room-steam.js` no tocan la
-página, así que sus cálculos (los fondos, el encuadre, lo que se escribe, el vapor) se
-prueban con Node, sin navegador; `room.js` se queda con lo que sí toca la página y WebGL.
+exige. `room-view.js`, `room-monitor.js`, `room-avatar.js`, `room-arm.js` y
+`room-steam.js` no tocan la página, así que sus cálculos (los fondos, el encuadre, lo que
+se escribe, el sorbo, el vapor) se prueban con Node, sin navegador; `room.js` se queda con
+lo que sí toca la página y WebGL.
 `stella-path.js` y `stella.js` se reparten igual. Ese reparto se llama *núcleo funcional
 y capa imperativa* (functional core, imperative shell). Lo que depende del azar lo recibe
 de afuera, así que las pruebas le pasan uno que se repite.
@@ -288,8 +294,9 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
   detiene si la pestaña no se ve. Lo que se anima avanza por segundos y no por cuadros:
   va igual de rápido a 30 que a 120 por segundo.
 - Si el equipo pide menos movimiento (`prefers-reduced-motion`), el bucle no corre: la
-  cámara no sigue al mouse, la pantalla sale llena y sin vapor, y se dibuja solo al
-  cambiar el fondo o el tamaño de la ventana. Esto se llama *renderizado bajo demanda*.
+  cámara no sigue al mouse, mi avatar no se mueve, la pantalla sale llena y sin vapor, y
+  se dibuja solo al cambiar el fondo o el tamaño de la ventana. Esto se llama
+  *renderizado bajo demanda*.
 - La cámara sigue al mouse, no al dedo.
 - `/cuarto/?medir` muestra los cuadros por segundo en una esquina.
 - En las páginas, Stella va a la última línea que ya pasaste. Tu punto de lectura se

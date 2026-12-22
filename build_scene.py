@@ -56,12 +56,25 @@ def _shifted_scene_distance(
     return room.scene_distance(points + np.asarray(origin, dtype=points.dtype))
 
 
+def _own_shadow_distance(
+    points: np.ndarray,
+    origin: tuple[float, float, float],
+    piece: pieces.Piece,
+) -> np.ndarray:
+    """Evalúa la distancia al cuarto y a la pieza en coordenadas de la pieza."""
+    return np.minimum(_shifted_scene_distance(points, origin), piece.distance(points))
+
+
 def build_room_nodes() -> list[gltf.SceneNode]:
     """Arma los nodos del cuarto en cubitos, con Stella sentada adentro."""
     nodes: list[gltf.SceneNode] = []
     for piece in room.build_pieces():
         grid = voxels.voxelize(piece.distance, piece.bounds, piece.voxel_size)
         shadow = functools.partial(_shifted_scene_distance, origin=piece.origin)
+        if piece.name in room.MOVING_PIECES:
+            shadow = functools.partial(
+                _own_shadow_distance, origin=piece.origin, piece=piece
+            )
         mesh = voxels.build_mesh(
             grid,
             piece,
@@ -96,16 +109,6 @@ def build_room(path: Path) -> None:
     gltf.write_scene_glb(path, build_room_nodes())
 
 
-def _avatar_shadow_distance(
-    points: np.ndarray,
-    origin: tuple[float, float, float],
-    piece: pieces.Piece,
-) -> np.ndarray:
-    """Evalúa la distancia al cuarto y al avatar en coordenadas del avatar."""
-    room_points = points + np.asarray(origin, dtype=points.dtype)
-    return np.minimum(room.scene_distance(room_points), piece.distance(points))
-
-
 def _build_limb_mesh(
     limb: avatar.Limb,
     whole: pieces.Piece,
@@ -126,7 +129,7 @@ def _build_limb_mesh(
         whole,
         sides=limb.sides,
         shadow_distance=functools.partial(
-            _avatar_shadow_distance, origin=whole.origin, piece=whole
+            _own_shadow_distance, origin=whole.origin, piece=whole
         ),
         far_shadow_reach=room.ROOM_SHADOW_REACH,
         only=own_grid.filled,
