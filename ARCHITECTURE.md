@@ -17,10 +17,10 @@ Stella. Por eso pide cuatro cosas:
 - Que no se publique nada que no pase sus revisiones.
 
 Hoy el sitio tiene la portada simple, cinco páginas (Sobre mí, Proyectos, Certificados,
-Habilidades y Eventos), la 404 y el cuarto en `/workspace/`, al que lleva la tecla «Mi
-workspace en 3D» de la portada. Ahí mi avatar teclea, mira la pantalla, que se va
-escribiendo, y cada cierto tiempo toma café. Stella decide sola qué hacer: pasea, se
-sienta, se lame, amasa, sube a la mesa o duerme en su cama.
+Habilidades y Eventos), la 404 y el cuarto en `/workspace/`, al que lleva la tecla
+«Diorama 3D de mi workspace» de la portada. Ahí mi avatar teclea, mira la pantalla, que
+se va escribiendo, y cada cierto tiempo toma café. Stella decide sola qué hacer: pasea,
+se sienta, se lame, amasa, sube a la mesa o duerme en su cama.
 
 ## Vista general
 

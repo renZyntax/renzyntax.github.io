@@ -396,7 +396,8 @@ async function initRoom() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
-    statusElement.textContent = "Tu navegador no puede mostrar mi workspace en 3D.";
+    statusElement.textContent =
+      "Tu navegador no puede mostrar el diorama 3D de mi workspace.";
     document.body.dataset.error = "webgl";
     return;
   }

@@ -75,7 +75,7 @@ CANVAS_LABEL = (
 )
 LOADING_TEXT = "Cargando mi workspace…"
 FAILURE_TEXT = "No se pudo cargar mi workspace. Vuelve a intentarlo en un momento."
-NO_SCRIPT_TEXT = "Para ver mi workspace en 3D, activa JavaScript."
+NO_SCRIPT_TEXT = "Para ver el diorama 3D de mi workspace, activa JavaScript."
 
 # Cada href o src de la página.
 HTML_URL = re.compile(r'(?:href|src)="([^"]*)"')
@@ -205,7 +205,7 @@ def test_home_page_leads_to_the_room(site_dir):
     home_html = (site_dir / "index.html").read_text(encoding="utf-8")
 
     keys = re.findall(r'<a [^>]*href="(/workspace[^"]*)"[^>]*>(.*?)</a>', home_html)
-    assert keys == [("/workspace/", "Mi workspace en 3D")]
+    assert keys == [("/workspace/", "Diorama 3D de mi workspace")]
 
 
 def test_room_page_links_only_home(room_html):

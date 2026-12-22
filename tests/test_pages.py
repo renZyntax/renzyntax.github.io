@@ -57,7 +57,7 @@ label = "GitHub"
 url = "https://github.com/ejemplo"
 """
 # La tecla del cuarto, que va primero en la portada.
-ROOM_LINK = ("/workspace/", "Mi workspace en 3D")
+ROOM_LINK = ("/workspace/", "Diorama 3D de mi workspace")
 PROFILE_LINKS = [
     ("https://www.linkedin.com/in/ejemplo", "LinkedIn"),
     ("https://github.com/ejemplo", "GitHub"),
