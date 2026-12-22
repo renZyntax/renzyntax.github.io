@@ -63,15 +63,17 @@ def test_build_writes_home_page(tmp_path):
     assert 'href="https://www.linkedin.com/in/ejemplo"' in html
 
 
-def test_first_link_is_main_key(tmp_path):
-    """El primer enlace de profile.toml sale como la tecla azul; los demás, no."""
+def test_room_is_the_main_key(tmp_path):
+    """La tecla azul de la portada es la del cuarto; los enlaces del perfil, no."""
     content_dir = make_content_dir(tmp_path, TEST_PROFILE)
     output_dir = tmp_path / "dist"
 
     build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     html = (output_dir / "index.html").read_text(encoding="utf-8")
-    assert 'class="key main" href="https://github.com/ejemplo"' in html
+    assert html.count('class="key main"') == 1
+    assert 'class="key main" href="/cuarto/"' in html
+    assert 'class="key" href="https://github.com/ejemplo"' in html
     assert 'class="key" href="https://www.linkedin.com/in/ejemplo"' in html
 
 

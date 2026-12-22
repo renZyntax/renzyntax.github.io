@@ -56,6 +56,8 @@ url = "https://www.linkedin.com/in/ejemplo"
 label = "GitHub"
 url = "https://github.com/ejemplo"
 """
+# La tecla del cuarto, que va primero en la portada.
+ROOM_LINK = ("/cuarto/", "Mi cuarto en 3D")
 PROFILE_LINKS = [
     ("https://www.linkedin.com/in/ejemplo", "LinkedIn"),
     ("https://github.com/ejemplo", "GitHub"),
@@ -468,13 +470,14 @@ def test_menu_links_the_pages_and_marks_this_one(site_dir, route):
 
 
 def test_home_page_links_the_pages(site_dir):
-    """La portada suma una tecla por página, después de los enlaces del perfil."""
+    """La portada lleva al cuarto, a los enlaces del perfil y a cada página."""
     home = get_main((site_dir / "index.html").read_text(encoding="utf-8"))
     [menu] = home.iter("nav")
 
     assert menu.get("aria-label") == "Páginas"
     assert [link.get("class") for link in menu.iter("a")] == ["key"] * len(SITE_LINKS)
-    assert get_links(home) == PROFILE_LINKS + SITE_LINKS
+    assert get_links(menu) == SITE_LINKS
+    assert get_links(home) == [ROOM_LINK, *PROFILE_LINKS, *SITE_LINKS]
 
 
 def test_site_without_pages_has_no_menu(tmp_path):

@@ -5,7 +5,8 @@ location = "Lima, Perú"
 # Qué hace y qué busca. Sale solo en la portada, y es opcional.
 summary = "Trabajo con Python y busco un puesto de backend o automatización, remoto o en Lima."
 
-# Los enlaces salen como teclas, en este orden; el primero es la tecla azul.
+# Los enlaces salen como teclas, en este orden. En Sobre mí, el primero es la tecla
+# azul; en la portada, la azul es la del cuarto, y en la 404, la de volver.
 [[links]]
 label = "LinkedIn"
 url = "https://www.linkedin.com/in/renzoenriquediaz"

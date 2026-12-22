@@ -1,8 +1,8 @@
 """Pruebas de la página /cuarto/, que muestra el cuarto en 3D con Three.js.
 
 Comprueban lo que pide la especificación del 2026-12-17: build_site.py escribe
-dist/cuarto/index.html con el mismo perfil que la portada; la página no entra en los
-buscadores y ninguna otra la enlaza mientras se prueba; pide Three.js con un mapa de
+dist/cuarto/index.html con el mismo perfil que la portada; la portada lleva a ella con
+una sola tecla, pero no entra en los buscadores; pide Three.js con un mapa de
 importación que apunta a archivos publicados; el botón del fondo empieza oculto, el
 lienzo lleva su descripción y el estado de carga se anuncia; sin JavaScript, la página
 lo dice; los modelos traen las piezas que la página ilumina, y la luz de la lámpara
@@ -150,19 +150,17 @@ def test_room_page_says_whose_room(room_html):
     assert re.findall(r"<h1[^>]*>(.*?)</h1>", room_html, re.DOTALL) == [name]
 
 
-def test_room_page_stays_hidden(room_html, site_dir):
-    """Mientras se prueba, no la guardan los buscadores ni la enlaza otra página."""
+def test_room_page_stays_out_of_search(room_html):
+    """No la guardan los buscadores: su dirección va a llevar a la portada."""
     assert '<meta name="robots" content="noindex">' in room_html
 
-    other_pages = [
-        path
-        for path in site_dir.rglob("*.html")
-        if path.relative_to(site_dir) != ROOM_PAGE
-    ]
-    assert other_pages
-    for path in other_pages:
-        html = path.read_text(encoding="utf-8")
-        assert "/cuarto" not in html, f"{path.relative_to(site_dir)} lleva a /cuarto"
+
+def test_home_page_leads_to_the_room(site_dir):
+    """La portada lleva al cuarto con una sola tecla, que dice qué se abre."""
+    home_html = (site_dir / "index.html").read_text(encoding="utf-8")
+
+    keys = re.findall(r'<a [^>]*href="(/cuarto[^"]*)"[^>]*>(.*?)</a>', home_html)
+    assert keys == [("/cuarto/", "Mi cuarto en 3D")]
 
 
 def test_room_page_links_only_home(room_html):

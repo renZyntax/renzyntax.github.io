@@ -17,8 +17,8 @@ Stella. Por eso pide cuatro cosas:
 - Que no se publique nada que no pase sus revisiones.
 
 Hoy el sitio tiene la portada simple, seis páginas (Sobre mí, Proyectos, Certificados,
-Habilidades, Eventos y Setup), la 404 y el cuarto en `/cuarto/`, que sigue oculto
-mientras se prueba.
+Habilidades, Eventos y Setup), la 404 y el cuarto en `/cuarto/`, al que lleva una
+tecla de la portada. Todavía está quieto.
 
 ## Vista general
 
@@ -196,13 +196,13 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Solo las caras que ve la cámara | Las seis caras de cada cubito | Menos triángulos: la cámara mira siempre desde la misma esquina |
 | Colores de 16 bits | 8 bits | Con 8 bits, los tonos oscuros de Stella salen en escalones |
 | WebGL 2 | WebGPU | WebGPU parpadeaba en iPhone ([bug 301627 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=301627)), y WebGL 2 corre en más equipos |
-| Three.js copiado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Un paso menos mientras el cuarto está en pruebas. Su costo está en «Límites conocidos» |
+| Three.js copiado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Un paso menos mientras el cuarto sigue cambiando. Su costo está en «Límites conocidos» |
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
 | Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
 | El salto de Stella con las animaciones del navegador (Web Animations API) | Una librería como GSAP, o CSS atado al scroll con `animation-timeline` | Son dos archivos chicos y sin dependencias. Atado al scroll, el salto se quedaría a medio camino al detenerse; así, una vez que salta, llega a su línea |
-| `/cuarto/` oculta (`noindex` y sin enlaces) mientras se prueba | Cambiar la portada desde el inicio | La portada simple sigue funcionando todo ese tiempo |
+| El cuarto en su propia página, `/cuarto/`, con una tecla en la portada, hasta que se mueva y sus objetos abran las páginas | Cambiar la portada desde el inicio | La portada simple, liviana y sin JavaScript, sigue funcionando todo ese tiempo. `/cuarto/` va con `noindex`, porque después esa dirección llevará a la portada |
 
 ## Lo que siempre se cumple
 
@@ -221,6 +221,8 @@ Cada regla tiene una revisión que falla si se rompe:
   (`test_card.py`).
 - La portada, Sobre mí y la 404 llevan a mi correo, y el sitio no ofrece ningún PDF
   (`test_build_site.py`).
+- La portada lleva al cuarto con una sola tecla, la azul, y los buscadores no guardan
+  `/cuarto/` (`test_build_site.py` y `test_room_page.py`).
 - El script de Stella va solo en las páginas con dos secciones o más; en las demás no hay
   adónde saltar (`test_pages.py`).
 - Stella llega a la última línea al bajar y vuelve a la primera al subir. Mira hacia

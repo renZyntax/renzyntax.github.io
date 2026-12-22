@@ -24,9 +24,11 @@
             {%- if profile.summary is defined %}
             <p class="lead">{{ profile.summary }}</p>
             {%- endif %}
+            <!-- Primero, el cuarto; después, los enlaces del perfil. -->
             <ul class="keys">
+              <li><a class="key main" href="/cuarto/">Mi cuarto en 3D</a></li>
               {%- for link in profile.links %}
-              <li><a class="key{% if loop.first %} main{% endif %}" href="{{ link.url }}">{{ link.label }}</a></li>
+              <li><a class="key" href="{{ link.url }}">{{ link.label }}</a></li>
               {%- endfor %}
             </ul>
             {%- if pages %}

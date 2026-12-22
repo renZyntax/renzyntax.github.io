@@ -11,7 +11,7 @@ static/fonts/ queda en /fonts/.
 Todas las páginas heredan de templates/base.html. Además de la portada (index.html)
 y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub Pages
 muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la
-página del cuarto en 3D, que todavía no enlaza ninguna otra.
+página del cuarto en 3D, a la que lleva una tecla de la portada.
 La portada y cada página llevan en el <head> la vista previa que muestran Google,
 LinkedIn y WhatsApp: la descripción sale de content/descriptions.toml (read_descriptions
 la revisa y, si falta una o está mal, el sitio no se genera) y la imagen es la tarjeta
