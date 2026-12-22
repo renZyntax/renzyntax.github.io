@@ -4,7 +4,7 @@
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.
 
 const DEG_TO_RAD = Math.PI / 180;
-const UP = [0, 1, 0];
+export const UP = [0, 1, 0];
 
 // Dónde queda el centro de la taza en la mano, desde la muñeca y con la mano sobre las
 // teclas. La mano toma el asa, que así queda tapada.
@@ -21,20 +21,20 @@ const SIP_ELBOW = [0.8, -0.5, -0.4];
 const MOUTH = [0, 0.03, -0.12];
 const MAX_TILT = 30;
 
-const add = (a, b) => a.map((value, i) => value + b[i]);
-const subtract = (a, b) => a.map((value, i) => value - b[i]);
-const scale = (a, factor) => a.map((value) => value * factor);
-const mix = (a, b, share) => a.map((value, i) => value + (b[i] - value) * share);
+export const add = (a, b) => a.map((value, i) => value + b[i]);
+export const subtract = (a, b) => a.map((value, i) => value - b[i]);
+export const scale = (a, factor) => a.map((value) => value * factor);
+export const mix = (a, b, share) => a.map((value, i) => value + (b[i] - value) * share);
 const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
-const normalize = (a) => scale(a, 1 / Math.hypot(...a));
-const distance = (a, b) => Math.hypot(...subtract(a, b));
+export const normalize = (a) => scale(a, 1 / Math.hypot(...a));
+export const distance = (a, b) => Math.hypot(...subtract(a, b));
 
 function cross([ax, ay, az], [bx, by, bz]) {
   return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
 }
 
 /** El giro que resulta de hacer `first` y después `second`. */
-function combine(second, first) {
+export function combine(second, first) {
   const [ax, ay, az, aw] = second;
   const [bx, by, bz, bw] = first;
   return [
@@ -52,7 +52,7 @@ export function rotate(turn, point) {
   return add(point, add(scale(twist, turn[3]), cross(axis, twist)));
 }
 
-function turnAround(axis, degrees) {
+export function turnAround(axis, degrees) {
   const half = (degrees * DEG_TO_RAD) / 2;
   return [...scale(axis, Math.sin(half)), Math.cos(half)];
 }
@@ -66,7 +66,7 @@ function turnFromAngles({ yaw, pitch, roll = 0 }) {
 }
 
 /** El giro más corto que lleva una dirección a otra. */
-function turnBetween(from, to) {
+export function turnBetween(from, to) {
   return normalize([...cross(from, to), 1 + dot(from, to)]);
 }
 
