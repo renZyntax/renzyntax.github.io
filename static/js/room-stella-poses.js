@@ -33,9 +33,9 @@ function createPose({ front, frontRight, hind, hindRight, seated = 0, ...parts }
 
 /** De pie, como en sus fotos: el lomo en arco, las patas largas y la cola en alto. */
 export const STAND = createPose({
-  pelvis: { at: [0, 12.6, -5.6], pitch: -4 },
-  chest: { at: [0, 12, 5.2], pitch: 4 },
-  head: { at: [0, 18.2, 10] },
+  pelvis: { at: [0, 13.4, -5], pitch: 14 },
+  chest: { at: [0, 12.7, 4.9], pitch: -8 },
+  head: { at: [0, 18.4, 9.7] },
   front: { at: [1.9, ANKLE, 6] },
   hind: { at: [2.1, ANKLE, -7.2] },
   tail: [[0, 20], [0, 38], [0, 55], [0, 68], [0, 72], [0, 62], [0, 45]],
