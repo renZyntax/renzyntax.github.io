@@ -32,8 +32,8 @@
 
 {% block after_styles %}
   <link rel="stylesheet" href="/css/room.css">
-  <script type="importmap">{"imports": {"three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/"}}</script>
-  <script type="module" src="/js/room.js"></script>
+  <script type="importmap">{{ import_map | tojson }}</script>
+  <script type="module" src="{{ room_script }}"></script>
 {%- endblock %}
 
 {% block body_attributes %} class="room-page"{% endblock %}

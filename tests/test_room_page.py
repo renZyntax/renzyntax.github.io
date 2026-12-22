@@ -3,7 +3,9 @@
 Comprueban lo que pide la especificación del 2026-12-17: build_site.py escribe
 dist/cuarto/index.html con el mismo perfil que la portada; la portada lleva a ella con
 una sola tecla, pero no entra en los buscadores; pide Three.js con un mapa de
-importación que apunta a archivos publicados; el botón del fondo empieza oculto, el
+importación que apunta a archivos publicados y, desde el 2026-12-21, cada módulo y cada
+modelo con la huella de su contenido en la dirección, para que el navegador no junte uno
+viejo de su caché con los nuevos; el botón del fondo empieza oculto, el
 lienzo lleva su descripción y el estado de carga se anuncia; sin JavaScript, la página
 lo dice; los modelos traen las piezas que la página ilumina, y la luz de la lámpara
 apunta al mismo punto que en scene/room.py.
@@ -14,8 +16,10 @@ ese script vaya en el <head> y antes de los estilos se revisa aquí, en la pági
 generada, porque el <head> lo arma templates/base.html.
 """
 
+import hashlib
 import json
 import re
+import shutil
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -35,11 +39,9 @@ ROOM_PAGE = Path("cuarto") / "index.html"
 
 # Three.js 0.187.0, copiado de npm a static/vendor/three/ y minificado con esbuild,
 # archivo por archivo y con los mismos nombres.
-IMPORT_MAP = {
-    "imports": {
-        "three": "/vendor/three/build/three.module.js",
-        "three/addons/": "/vendor/three/addons/",
-    }
+THREE_IMPORTS = {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/addons/",
 }
 THREE_FILES = (
     "build/three.module.js",
@@ -82,6 +84,8 @@ HIDE_STATUS_STYLE = re.compile(
     r"\s*<style>\s*#room-status\s*\{\s*display:\s*none;?\s*\}\s*</style>\s*"
 )
 STATUS_TEXT = re.compile(r'<p\b[^>]*\bid="room-status"[^>]*>([^<]*)</p>')
+# Lo que un módulo del sitio importa de otro: import … from "./room-arm.js".
+LOCAL_IMPORT = re.compile(r'from "\./([\w-]+\.js)"')
 LAMP_TARGET_LINE = re.compile(r"^const LAMP_TARGET = \[([^\]]*)\];", re.MULTILINE)
 
 TEST_PROFILE = """\
@@ -123,6 +127,33 @@ def get_element(html: str, element_id: str) -> tuple[str, dict[str, str | None]]
     ]
     assert len(matches) == 1, f"debe haber un solo elemento con id «{element_id}»"
     return matches[0]
+
+
+def get_import_map(html: str) -> dict[str, str]:
+    """Devuelve lo que dice el único mapa de importación de la página."""
+    blocks = IMPORT_MAP_BLOCK.findall(html)
+    assert len(blocks) == 1, "debe haber un solo mapa de importación"
+    return json.loads(blocks[0])["imports"]
+
+
+def find_room_files() -> set[str]:
+    """Devuelve los módulos a los que se llega desde room.js y los modelos."""
+    pending = ["room.js"]
+    modules = set()
+    while pending:
+        name = pending.pop()
+        if name not in modules:
+            modules.add(name)
+            source = (STATIC_DIR / "js" / name).read_text(encoding="utf-8")
+            pending += LOCAL_IMPORT.findall(source)
+    models = {path.name for path in (STATIC_DIR / "models").glob("*.glb")}
+    return {f"/js/{name}" for name in modules} | {f"/models/{name}" for name in models}
+
+
+def add_fingerprint(address: str, static_dir: Path = STATIC_DIR) -> str:
+    """Devuelve la dirección de un archivo con la huella de su contenido."""
+    content = (static_dir / address.lstrip("/")).read_bytes()
+    return f"{address}?v={hashlib.sha256(content).hexdigest()[:10]}"
 
 
 def get_node_names(path: Path) -> set[str]:
@@ -199,7 +230,7 @@ def test_room_page_asks_its_files_from_root(room_html, site_dir):
         link.get("href") for link in links if link.get("rel") == "stylesheet"
     ]
     assert stylesheets == ["/css/site.css", "/css/room.css"]
-    assert scripts == [{"type": "module", "src": "/js/room.js"}]
+    assert scripts == [{"type": "module", "src": add_fingerprint("/js/room.js")}]
     for url in HTML_URL.findall(room_html):
         assert url.startswith("/"), f"{url} no empieza en «/»"
         assert not url.startswith("//"), f"{url} apunta a otro sitio"
@@ -207,9 +238,8 @@ def test_room_page_asks_its_files_from_root(room_html, site_dir):
 
 def test_import_map_points_to_published_three(room_html, site_dir):
     """El mapa de importación va antes del módulo y sus rutas existen en el sitio."""
-    blocks = IMPORT_MAP_BLOCK.findall(room_html)
-    assert len(blocks) == 1, "debe haber un solo mapa de importación"
-    assert json.loads(blocks[0]) == IMPORT_MAP
+    import_map = get_import_map(room_html)
+    assert {name: import_map.get(name) for name in THREE_IMPORTS} == THREE_IMPORTS
 
     script_types = [
         attrs.get("type") for tag, attrs in get_start_tags(room_html) if tag == "script"
@@ -217,11 +247,46 @@ def test_import_map_points_to_published_three(room_html, site_dir):
     assert "module" in script_types, "falta el módulo /js/room.js"
     assert script_types.index("importmap") < script_types.index("module")
 
-    for url in IMPORT_MAP["imports"].values():
-        assert (site_dir / url.lstrip("/")).exists(), f"{url} no existe en el sitio"
+    for url in import_map.values():
+        path = site_dir / url.partition("?")[0].lstrip("/")
+        assert path.exists(), f"{url} no existe en el sitio"
     for relative_path in THREE_FILES:
         path = site_dir / "vendor" / "three" / relative_path
         assert path.is_file(), f"falta vendor/three/{relative_path} en el sitio"
+
+
+def test_every_room_file_carries_its_fingerprint(room_html):
+    """Cada módulo al que llega room.js y cada modelo se pide con su huella.
+
+    Si faltara uno, el navegador podría sacar de su caché el viejo y juntarlo con los
+    nuevos: con un avatar.glb viejo, la página se quedaba en «Cargando mi workspace…».
+    """
+    import_map = get_import_map(room_html)
+    room_files = find_room_files()
+
+    assert {"/js/room-arm.js", "/js/room-avatar.js"} <= room_files
+    assert {"/models/cuarto.glb", "/models/avatar.glb"} <= room_files
+    for address in sorted(room_files):
+        assert import_map.get(address) == add_fingerprint(address)
+
+
+def test_changing_a_file_changes_only_its_address(tmp_path, room_html):
+    """Otro contenido es otra dirección, y lo que no cambió se queda con la suya."""
+    static_dir = tmp_path / "static"
+    for folder in ("js", "models"):
+        shutil.copytree(STATIC_DIR / folder, static_dir / folder)
+    with (static_dir / "models" / "avatar.glb").open("ab") as model:
+        model.write(b"otro")
+
+    build_site(CONTENT_DIR, TEMPLATES_DIR, static_dir, tmp_path / "dist")
+
+    html = (tmp_path / "dist" / ROOM_PAGE).read_text(encoding="utf-8")
+    before, after = get_import_map(room_html), get_import_map(html)
+    changed = {address for address in before if before[address] != after[address]}
+    assert changed == {"/models/avatar.glb"}
+    assert after["/models/avatar.glb"] == add_fingerprint(
+        "/models/avatar.glb", static_dir
+    )
 
 
 def test_room_page_controls_start_ready(room_html):

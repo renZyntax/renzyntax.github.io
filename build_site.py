@@ -11,7 +11,8 @@ static/fonts/ queda en /fonts/.
 Todas las páginas heredan de templates/base.html. Además de la portada (index.html)
 y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub Pages
 muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la
-página del cuarto en 3D, a la que lleva una tecla de la portada.
+página del cuarto en 3D, a la que lleva una tecla de la portada. Esa página pide sus
+módulos y sus modelos con la huella de su contenido en la dirección (fingerprint_files).
 La portada y cada página llevan en el <head> la vista previa que muestran Google,
 LinkedIn y WhatsApp: la descripción sale de content/descriptions.toml (read_descriptions
 la revisa y, si falta una o está mal, el sitio no se genera) y la imagen es la tarjeta
@@ -19,6 +20,7 @@ de static/tarjeta.png, que arma build_card.py. La 404 y /cuarto/ no la llevan.
 """
 
 import datetime
+import hashlib
 import shutil
 import sys
 import tomllib
@@ -53,6 +55,14 @@ PLACEHOLDER_MARK = "[DATO:"
 TEXT_SUFFIXES = {".html", ".md", ".toml"}
 # Lo que macOS deja en las carpetas y no debe publicarse.
 STATIC_IGNORED = shutil.ignore_patterns(".DS_Store")
+
+# De dónde salen los «import» de Three.js en static/js/room.js, y el módulo que lo abre.
+THREE_IMPORTS = {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/addons/",
+}
+ROOM_SCRIPT = "/js/room.js"
+FINGERPRINT_LENGTH = 10
 
 # El orden del menú y de la portada.
 PAGE_SLUGS = (
@@ -509,6 +519,22 @@ def read_descriptions(
     return descriptions, problems
 
 
+def fingerprint_files(static_dir: Path) -> dict[str, str]:
+    """Devuelve cada módulo y cada modelo con la dirección que lleva su huella.
+
+    Por ejemplo, {"/js/room.js": "/js/room.js?v=1a2b3c4d5e"}. La huella sale del
+    contenido: si el archivo cambia, su dirección también, y el navegador no puede
+    juntar uno viejo de su caché con los nuevos.
+    """
+    paths = [*static_dir.glob("js/*.js"), *static_dir.glob("models/*.glb")]
+    addresses = {}
+    for path in sorted(paths):
+        address = f"/{path.relative_to(static_dir).as_posix()}"
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        addresses[address] = f"{address}?v={digest[:FINGERPRINT_LENGTH]}"
+    return addresses
+
+
 def build_site(
     content_dir: Path, templates_dir: Path, static_dir: Path, output_dir: Path
 ) -> None:
@@ -559,7 +585,12 @@ def build_site(
         profile=profile, pages=pages, preview=home_preview
     )
     not_found_page = environment.get_template("404.html").render(profile=profile)
-    room_page = environment.get_template("cuarto.html").render(profile=profile)
+    room_files = fingerprint_files(static_dir)
+    room_page = environment.get_template("cuarto.html").render(
+        profile=profile,
+        import_map={"imports": THREE_IMPORTS | room_files},
+        room_script=room_files.get(ROOM_SCRIPT, ROOM_SCRIPT),
+    )
     rendered_pages: dict[str, str] = {}
     for page in pages:
         template = environment.select_template([f"{page.slug}.html", "page.html"])

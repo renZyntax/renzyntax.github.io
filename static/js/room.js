@@ -332,21 +332,14 @@ async function initRoom() {
   scene.add(keyLight, keyLight.target, hemisphereLight);
 
   const loader = new GLTFLoader();
-  let roomModel;
-  let avatarModel;
-  try {
-    const [roomGltf, avatarGltf] = await Promise.all([
-      loader.loadAsync("/models/cuarto.glb"),
-      loader.loadAsync("/models/avatar.glb"),
-    ]);
-    roomModel = roomGltf.scene;
-    avatarModel = avatarGltf.scene;
-  } catch (error) {
-    statusElement.textContent =
-      "No se pudo cargar mi workspace. Vuelve a intentarlo en un momento.";
-    document.body.dataset.error = error?.message || String(error);
-    return;
-  }
+  // import.meta.resolve pasa por el mapa de importación, que le pone a cada modelo la
+  // huella de su contenido: uno viejo del caché no calzaría con este código.
+  const [roomModel, avatarModel] = await Promise.all(
+    ["cuarto", "avatar"].map(async (name) => {
+      const gltf = await loader.loadAsync(import.meta.resolve(`/models/${name}.glb`));
+      return gltf.scene;
+    }),
+  );
   scene.add(roomModel, avatarModel);
   roomModel.updateWorldMatrix(true, true);
 
@@ -601,7 +594,6 @@ async function initRoom() {
   });
 
   applyTheme(currentTheme);
-  themeButton.hidden = false;
   if (canvas.clientWidth && canvas.clientHeight) {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   }
@@ -617,7 +609,16 @@ async function initRoom() {
   }).observe(canvas);
 
   statusElement.hidden = true;
+  themeButton.hidden = false;
   document.body.dataset.ready = "yes";
 }
 
-initRoom();
+/** Lo que falle al cargar o al armar la escena se dice: no se queda en «Cargando…». */
+function showFailure(error) {
+  console.error(error);
+  document.getElementById("room-status").textContent =
+    "No se pudo cargar mi workspace. Vuelve a intentarlo en un momento.";
+  document.body.dataset.error = error?.message || String(error);
+}
+
+initRoom().catch(showFailure);

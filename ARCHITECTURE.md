@@ -206,6 +206,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Colores de 16 bits | 8 bits | Con 8 bits, los tonos oscuros de Stella salen en escalones |
 | WebGL 2 | WebGPU | WebGPU parpadeaba en iPhone ([bug 301627 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=301627)), y WebGL 2 corre en más equipos |
 | Three.js minificado archivo por archivo, guardado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Con un empaquetador, cada cambio en `room.js` pediría armarlo otra vez; así, el JavaScript del sitio solo se copia. Minificado, Three.js bajó de 462 a 219 KB comprimidos |
+| Cada módulo y cada modelo de `/cuarto/` se pide con la huella de su contenido (`/models/avatar.glb?v=…`), que `build_site.py` escribe en el mapa de importación | Direcciones fijas, o una sola versión para todo | Con direcciones fijas, el navegador puede juntar un modelo viejo de su caché con el código nuevo: pasó, y el cuarto se quedaba en «Cargando mi workspace…». Con una huella por archivo, solo se vuelve a bajar lo que cambió |
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
@@ -243,6 +244,8 @@ Cada regla tiene una revisión que falla si se rompe:
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
+- Cada módulo al que llega `room.js` y cada modelo lleva en su dirección la huella de su
+  contenido (`test_room_page.py`).
 - Los modelos traen las piezas que `room.js` busca por nombre, y la lámpara apunta al
   mismo punto en Python y en JavaScript (`test_room_page.py`). Son *pruebas de
   contrato*: si un lado cambia sin el otro, la prueba falla.
@@ -307,8 +310,9 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
 - El salto dura entre 0.5 y 0.9 segundos, según la distancia, y pasa por detrás del texto.
   Stella mira hacia donde salta y se queda mirando a ese lado; solo voltea si otro salto la
   lleva al contrario. A los 5 segundos quieta, se vuelve a dormir.
-- Si no hay WebGL o los modelos no cargan, la página lo dice en un mensaje que los
-  lectores de pantalla anuncian (`role="status"`).
+- Si no hay WebGL, los modelos no cargan o la escena no se puede armar, la página lo dice
+  en un mensaje que los lectores de pantalla anuncian (`role="status"`). El botón del
+  fondo aparece recién cuando el cuarto está listo.
 - El monitor dibuja la forma de `dwindle_split.py`, de mi repo
   [kitty-estilo-hyprland](https://github.com/renZyntax/kitty-estilo-hyprland): cada
   línea es una barra con el color de su sintaxis, sin el texto. En el panel de la
@@ -322,6 +326,9 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
   su decodificador: se midió con los 775 KB que pesaban antes de partir el avatar.
 - Esa cifra se midió en diciembre de 2026, sin aplicar el cambio: falta probar que el
   cuarto se vea igual con él.
+- Si un módulo no se puede bajar, `room.js` no llega a correr y la página se queda en
+  «Cargando mi workspace…», sin decir qué pasó.
+- Three.js se pide sin huella: solo cambia al subir de versión.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
 - La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero
   no en `card.html`, los estilos, las letras o el dibujo.
