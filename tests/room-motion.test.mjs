@@ -11,8 +11,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { createRandom, readModel } from "./room-tools.mjs";
+
 const JS_DIR = new URL("../static/js/", import.meta.url);
-const MODELS_DIR = new URL("../static/models/", import.meta.url);
 const THREE = await import(
   new URL("../static/vendor/three/build/three.core.js", import.meta.url)
 );
@@ -35,17 +36,6 @@ const SMALL_FILE = [
   [[4, 3, "s"]],
   [[0, 1, "n"]],
 ];
-
-/** Un azar que se repite igual en cada corrida (mulberry32). */
-function createRandom(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function press(cursor, keys, lines = SMALL_FILE) {
   const { line, column } = monitor.typeKeys(lines, cursor, keys);
@@ -309,28 +299,6 @@ test("el vapor se apaga antes de que levante la taza y vuelve cuando la deja", (
   const sizes = PUFFS.map((index) => steam.steamPuff(index, 1.3, 0.001).size);
   assert.ok(sizes.every((size) => size > 0 && size < 0.001), "apagado, no se ve ni mide 0");
 });
-
-/** Las mallas de un .glb: dónde va cada nodo, sus vértices y sus triángulos. */
-function readModel(name) {
-  const file = readFileSync(new URL(name, MODELS_DIR));
-  const jsonBytes = file.readUInt32LE(12);
-  const gltf = JSON.parse(file.toString("utf8", 20, 20 + jsonBytes));
-  const read = (index, width) => {
-    const { bufferView, byteOffset = 0, componentType, count } = gltf.accessors[index];
-    const start = 28 + jsonBytes + (gltf.bufferViews[bufferView].byteOffset ?? 0) + byteOffset;
-    const Numbers = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[componentType];
-    const bytes = file.subarray(start, start + count * width * Numbers.BYTES_PER_ELEMENT);
-    return new Numbers(new Uint8Array(bytes).buffer);
-  };
-  return Object.fromEntries(gltf.nodes.map(({ name: node, mesh, translation = [0, 0, 0] }) => {
-    const [{ attributes, indices }] = gltf.meshes[mesh].primitives;
-    const numbers = read(attributes.POSITION, 3);
-    const corners = Array.from({ length: numbers.length / 3 }, (_, i) =>
-      new THREE.Vector3().fromArray(numbers, i * 3));
-    const unique = new Map(corners.map((corner) => [corner.toArray().join(), corner]));
-    return [node, { translation, corners, indices: read(indices, 1), points: [...unique.values()] }];
-  }));
-}
 
 const ROOM = readModel("cuarto.glb");
 const BODY = readModel("avatar.glb");

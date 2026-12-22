@@ -261,6 +261,12 @@ Cada regla tiene una revisión que falla si se rompe:
 - En todo el sorbo, los brazos no se estiran, la taza va pegada a la mano y llega a la
   boca, y nada atraviesa la mesa, el mouse, la lámpara, la cabeza ni el pecho
   (`room-motion.test.mjs`, con los cubitos de los modelos).
+- Los muebles que Stella rodea miden lo mismo que en el modelo. Al andar, la zarpa que
+  pisa no patina, y fuera de los saltos nada se mueve más de 5 cm de un cuadro al
+  siguiente (`room-stella.test.mjs`).
+- En una hora simulada, Stella hace sus diez cosas, no repite una seguida ni pisa un
+  mueble. Cada vez que sube a la mesa, mi avatar la mira una sola vez y no agarra la
+  taza (`room-stella.test.mjs`).
 - Los modelos salen idénticos cada vez que se arman (`test_room.py`, `test_avatar.py`,
   `test_stella.py` y `test_scene.py`). Esto se llama *armado reproducible*.
 - El peso comprimido no pasa los topes de «Qué resuelve» (`tools/check-page.mjs`, en
@@ -276,10 +282,11 @@ solo puede leer el repo, y los permisos para publicar van solo en la segunda: es
 turno.
 
 Las pruebas son la especificación: el docstring de cada archivo de `tests/` dice qué
-exige. `room-view.js`, `room-monitor.js`, `room-avatar.js`, `room-arm.js` y
-`room-steam.js` no tocan la página, así que sus cálculos (los fondos, el encuadre, lo que
-se escribe, el sorbo, el vapor) se prueban con Node, sin navegador; `room.js` se queda con
-lo que sí toca la página y WebGL.
+exige. `room-view.js`, `room-monitor.js`, `room-avatar.js`, `room-arm.js`,
+`room-steam.js` y los de Stella (`room-stella*.js`) no tocan la página, así que sus
+cálculos (los fondos, el encuadre, lo que se escribe, el sorbo, el vapor, lo que hace
+Stella) se prueban con Node, sin navegador; `room.js` se queda con lo que sí toca la
+página y WebGL.
 `stella-path.js` y `stella.js` se reparten igual. Ese reparto se llama *núcleo funcional
 y capa imperativa* (functional core, imperative shell). Lo que depende del azar lo recibe
 de afuera, así que las pruebas le pasan uno que se repite.
@@ -334,7 +341,6 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
   cuarto se vea igual con él.
 - Si un módulo no se puede bajar, `room.js` no llega a correr y la página se queda en
   «Cargando mi workspace…», sin decir qué pasó.
-- Los cálculos de Stella (`room-stella*.js`) todavía no tienen pruebas con Node.
 - Three.js se pide sin huella: solo cambia al subir de versión.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
 - La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero
