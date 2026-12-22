@@ -204,7 +204,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Solo las caras que ve la cámara | Las seis caras de cada cubito | Menos triángulos: la cámara mira siempre desde la misma esquina |
 | Colores de 16 bits | 8 bits | Con 8 bits, los tonos oscuros de Stella salen en escalones |
 | WebGL 2 | WebGPU | WebGPU parpadeaba en iPhone ([bug 301627 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=301627)), y WebGL 2 corre en más equipos |
-| Three.js copiado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Un paso menos mientras el cuarto sigue cambiando. Su costo está en «Límites conocidos» |
+| Three.js minificado archivo por archivo, guardado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Con un empaquetador, cada cambio en `room.js` pediría armarlo otra vez; así, el JavaScript del sitio solo se copia. Minificado, Three.js bajó de 462 a 219 KB comprimidos |
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
@@ -316,14 +316,11 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
 
 ## Límites conocidos
 
-- Three.js se sirve sin minificar: son unos 460 KB de los 1 470 KB comprimidos que baja
-  la primera visita a `/cuarto/`. Empaquetado y minificado con esbuild, bajaría a unos
-  160 KB.
-- Los dos modelos pesan unos 850 KB comprimidos. Con la compresión meshopt de gltfpack
-  bajarían a menos de la mitad, contando su decodificador: se midió con los 775 KB que
-  pesaban antes de partir el avatar.
-- Esas cifras se midieron en diciembre de 2026, sin aplicar los cambios: falta probar
-  que el cuarto se vea igual con ellos.
+- La primera visita a `/cuarto/` baja unos 1 230 KB comprimidos, y unos 850 son los dos
+  modelos. Con la compresión meshopt de gltfpack bajarían a menos de la mitad, contando
+  su decodificador: se midió con los 775 KB que pesaban antes de partir el avatar.
+- Esa cifra se midió en diciembre de 2026, sin aplicar el cambio: falta probar que el
+  cuarto se vea igual con él.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.
 - La tarjeta también se rearma a mano. Su prueba nota un cambio en `profile.toml`, pero
   no en `card.html`, los estilos, las letras o el dibujo.
@@ -338,5 +335,8 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
   mypy los revisa en modo estricto; las pruebas no los llevan.
 - Versiones fijas en `requirements.txt`, y Python 3.14 y Node 22 en local y en GitHub
   Actions: en los dos lados se instala lo mismo.
+- Three.js se actualiza copiando de npm los seis archivos de `static/vendor/three/` y
+  pasándolos por esbuild 0.28.2, sin cambiarles el nombre, con `--minify --format=esm
+  --target=es2022 --legal-comments=inline --charset=utf8`.
 - Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat:`, `fix:`, `docs:`).

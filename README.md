@@ -48,8 +48,9 @@ El código es MIT. El cuarto 3D, el avatar, Stella, los textos de `content/` y e
 tienen todos los derechos reservados y no se pueden reutilizar. Las letras de
 `static/fonts/` (Figtree, Gabarito y JetBrains Mono) son de sus autores y tienen la
 licencia SIL Open Font License 1.1, que va junto a cada una. Three.js 0.187.0, en
-`static/vendor/three/`, se copió de npm sin cambios, es de sus autores (three.js
-authors) y tiene la licencia MIT, que va junto a él en `static/vendor/three/LICENSE`.
+`static/vendor/three/`, se copió de npm y se minificó con esbuild, es de sus autores
+(three.js authors) y tiene la licencia MIT, que va junto a él en
+`static/vendor/three/LICENSE`.
 
 Los logos y nombres de los cubos del estante, en `scene/logos/` y dentro de
 `static/models/cuarto.glb`, son de sus dueños, que no patrocinan ni avalan este sitio.

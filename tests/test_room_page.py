@@ -33,7 +33,8 @@ from scene.room import LAMP_TARGET
 
 ROOM_PAGE = Path("cuarto") / "index.html"
 
-# Three.js 0.187.0, copiado de npm sin cambios a static/vendor/three/.
+# Three.js 0.187.0, copiado de npm a static/vendor/three/ y minificado con esbuild,
+# archivo por archivo y con los mismos nombres.
 IMPORT_MAP = {
     "imports": {
         "three": "/vendor/three/build/three.module.js",
