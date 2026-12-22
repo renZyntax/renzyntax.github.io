@@ -36,10 +36,14 @@ class Piece:
     parts: tuple[Part, ...]
     voxel_size: float
     sides: frozenset[tuple[int, int]] = voxels.CAMERA_SIDES
+    # Para que dos piezas usen los mismos cubitos, una toma el origen de la otra.
+    anchor: Point3 | None = None
 
     @property
     def origin(self) -> Point3:
         """Posición en el cuarto (cm) donde va el (0, 0, 0) de la pieza."""
+        if self.anchor is not None:
+            return self.anchor
         low_x = min(part.low[0] for part in self.parts)
         high_x = max(part.high[0] for part in self.parts)
         low_y = min(part.low[1] for part in self.parts)

@@ -169,8 +169,9 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 3. `room.py`, `stella.py` y `avatar.py` guardan las medidas y los colores: las 22 piezas
    del cuarto, Stella y el avatar.
 4. `voxels.py` llena con cubitos lo que queda dentro de cada figura (*voxelización*) y
-   arma la malla solo con las caras que dan al aire. En el cuarto y el avatar quedan
-   solo las tres que ve la cámara; Stella lleva todas. Cada esquina trae su sombra ya
+   arma la malla solo con las caras que dan al aire. En lo que no se mueve quedan solo
+   las tres que ve la cámara; Stella, la taza y el brazo derecho del avatar llevan
+   todas, porque giran. Cada esquina trae su sombra ya
    calculada, más oscura cuanto más cubitos la rodean: es *oclusión ambiental*
    horneada (baked) en el color.
 5. `skill_logos.py` pega los logos de Habilidades como imágenes planas, 1 mm delante
@@ -179,7 +180,8 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
    pieza, colores de 16 bits y sin normales, porque Three.js las calcula planas cuando
    faltan, que es lo que piden los cubitos.
 7. `build_scene.py` escribe tres archivos: una muestra de Stella sola, `cuarto.glb`
-   (23 nodos: las 22 piezas y Stella) y `avatar.glb`. Los dos últimos se copian a
+   (23 nodos: las 22 piezas y Stella) y `avatar.glb` (8 nodos: las partes que se
+   mueven, cada una con su origen en su articulación). Los dos últimos se copian a
    `static/models/` y se guardan en git.
 8. En `/cuarto/`, `room.js` carga los dos modelos con el `GLTFLoader` de Three.js,
    busca por nombre el foco de la lámpara, la pantalla y el vidrio de la ventana, y
@@ -204,6 +206,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar en su propio archivo | Dentro de `cuarto.glb` | El avatar se va a mover; así, cambiarlo no toca el cuarto |
+| El avatar en ocho partes rígidas que giran en sus articulaciones | Un esqueleto que deforme la malla | Los cubitos no se estiran, y la página mueve cada parte con solo girar su nodo |
 | Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
 | El salto de Stella con las animaciones del navegador (Web Animations API) | Una librería como GSAP, o CSS atado al scroll con `animation-timeline` | Son dos archivos chicos y sin dependencias. Atado al scroll, el salto se quedaría a medio camino al detenerse; así, una vez que salta, llega a su línea |
 | El cuarto en su propia página, `/cuarto/`, con una tecla en la portada, hasta que se mueva y sus objetos abran las páginas | Cambiar la portada desde el inicio | La portada simple, liviana y sin JavaScript, sigue funcionando todo ese tiempo. `/cuarto/` va con `noindex`, porque después esa dirección llevará a la portada |
@@ -242,6 +245,8 @@ Cada regla tiene una revisión que falla si se rompe:
   contrato*: si un lado cambia sin el otro, la prueba falla.
 - Cada mueble se apoya en el piso o en la mesa, y ninguno se mete en otro
   (`test_room.py`).
+- Quietas, las partes del avatar muestran las mismas caras que el avatar en una sola
+  pieza, y donde se juntan se meten una en la otra (`test_avatar.py`).
 - Los modelos salen idénticos cada vez que se arman (`test_room.py`, `test_avatar.py` y
   `test_scene.py`). Esto se llama *armado reproducible*.
 - El peso comprimido no pasa los topes de «Qué resuelve» (`tools/check-page.mjs`, en
@@ -304,11 +309,12 @@ JavaScript, consola y peso, y deja capturas para mirarlas.
 
 ## Límites conocidos
 
-- Three.js se sirve sin minificar: son unos 460 KB de los 1 390 KB comprimidos que baja
+- Three.js se sirve sin minificar: son unos 460 KB de los 1 470 KB comprimidos que baja
   la primera visita a `/cuarto/`. Empaquetado y minificado con esbuild, bajaría a unos
   160 KB.
-- Los dos modelos pesan unos 775 KB comprimidos. Con la compresión meshopt de gltfpack,
-  bajarían a unos 340 KB, contando su decodificador.
+- Los dos modelos pesan unos 850 KB comprimidos. Con la compresión meshopt de gltfpack
+  bajarían a menos de la mitad, contando su decodificador: se midió con los 775 KB que
+  pesaban antes de partir el avatar.
 - Esas cifras se midieron en diciembre de 2026, sin aplicar los cambios: falta probar
   que el cuarto se vea igual con ellos.
 - Cuando cambia `scene/`, los modelos se rearman y se copian a `static/models/` a mano.

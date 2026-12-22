@@ -6,6 +6,7 @@ más cubitos la rodean, y un poco más si la figura la tapa de lejos (bajo el me
 entre las patas). Así el modelo se ve con volumen sin calcular sombras en el navegador.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -100,13 +101,17 @@ def build_mesh(
     sides: frozenset[tuple[int, int]] = ALL_SIDES,
     shadow_distance: sdf.DistanceFn | None = None,
     far_shadow_reach: float = FAR_SHADOW_REACH,
+    only: np.ndarray | None = None,
+    covered_by: VoxelGrid | None = None,
 ) -> Mesh:
     """Arma la malla de caras visibles con su color y la sombra de cada esquina.
 
-    model debe tener distance(points) y color(points, spot_points).
+    model debe tener distance(points) y color(points, spot_points). Con only salen
+    solo las caras de esos cubitos, y con covered_by, solo las que tapa ese otro grupo
+    de cubitos; los dos van en la misma grilla que grid.
     """
     filled = grid.filled
-    voxels = np.argwhere(filled)
+    voxels = np.argwhere(filled if only is None else filled & only)
     floor_row = 1
     shadow = model.distance if shadow_distance is None else shadow_distance
     positions, colors, triangles = [], [], []
@@ -118,6 +123,8 @@ def build_mesh(
             normal = np.zeros(3, dtype=int)
             normal[axis] = sign
             open_face = ~_lookup(filled, voxels + normal)
+            if covered_by is not None:
+                open_face &= _lookup(covered_by.filled, voxels + normal)
             if axis == 1 and sign == -1:
                 # Las caras de abajo de la primera fila tocan el suelo: no se ven.
                 open_face &= voxels[:, 1] != floor_row
@@ -143,6 +150,18 @@ def build_mesh(
         np.concatenate(positions).astype(np.float32),
         np.concatenate(colors),
         np.concatenate(triangles),
+    )
+
+
+def merge_meshes(meshes: Sequence[Mesh]) -> Mesh:
+    """Junta varias mallas en una."""
+    starts = np.cumsum([0] + [len(mesh.positions) for mesh in meshes[:-1]])
+    return Mesh(
+        np.concatenate([mesh.positions for mesh in meshes]),
+        np.concatenate([mesh.colors for mesh in meshes]),
+        np.concatenate(
+            [mesh.triangles + start for mesh, start in zip(meshes, starts, strict=True)]
+        ),
     )
 
 

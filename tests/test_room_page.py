@@ -53,6 +53,16 @@ THREE_FILES = (
 # Las piezas de cuarto.glb que la página cambia (el foco, la pantalla y el vidrio), la
 # taza, de donde sale el vapor, y Stella, que nombra la descripción del lienzo.
 ROOM_PIECES = {"lamp_bulb", "monitor_screen", "window_glass", "mug", "stella"}
+AVATAR_PARTS = {
+    "body",
+    "head",
+    "left_arm",
+    "left_forearm",
+    "left_hand",
+    "right_arm",
+    "right_forearm",
+    "right_hand",
+}
 
 CANVAS_LABEL = (
     "Mi workspace en cubitos: estoy de espaldas, programando en mi Mac, y mi gata "
@@ -261,11 +271,11 @@ def test_room_page_explains_itself_without_javascript(room_html):
 
 
 def test_models_bring_the_pieces_the_page_uses(site_dir):
-    """cuarto.glb trae las piezas que la página cambia; avatar.glb, solo el avatar."""
+    """cuarto.glb trae las piezas que la página cambia; avatar.glb, sus ocho partes."""
     room_nodes = get_node_names(site_dir / "models" / "cuarto.glb")
 
     assert room_nodes >= ROOM_PIECES, f"faltan {sorted(ROOM_PIECES - room_nodes)}"
-    assert get_node_names(site_dir / "models" / "avatar.glb") == {"avatar"}
+    assert get_node_names(site_dir / "models" / "avatar.glb") == AVATAR_PARTS
 
 
 def test_lamp_light_aims_where_the_scene_says():

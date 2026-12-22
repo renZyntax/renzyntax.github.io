@@ -11,7 +11,7 @@ from typing import cast
 
 import numpy as np
 
-from scene import pieces, sdf, stella
+from scene import pieces, sdf, stella, voxels
 
 # Medidas generales del cuarto y alcance de sombra (cm).
 ROOM_WIDTH = 300
@@ -27,12 +27,16 @@ STELLA_TURN_DEGREES = 45.0
 STELLA_SCALE = 1.5
 STELLA_TURN = sdf.rotation(y_degrees=STELLA_TURN_DEGREES)
 
-# La lámpara (cm): la base va a la mitad del lado derecho de la mesa, delante de la
-# taza. Su pantalla sale de LAMP_HEAD y mira a LAMP_TARGET, en la mesa, entre el
-# teclado y el mouse: si mirara al borde de adelante, su luz caería al piso.
+# La lámpara (cm): la base va a la mitad del lado derecho de la mesa. Su pantalla sale
+# de LAMP_HEAD y mira a LAMP_TARGET, en la mesa, entre el teclado y el mouse: si mirara
+# al borde de adelante, su luz caería al piso.
 LAMP_ELBOW = (184.0, 114.0, 36.0)
 LAMP_HEAD = (166.0, 110.0, 40.0)
 LAMP_TARGET = (140.0, float(DESK_TOP), 48.0)
+
+# Eje de la taza (x, z): a la derecha del mouse. Ahí el brazo derecho la alcanza sin
+# estirarse del todo y, desde la cámara, la taza no tapa el mouse.
+MUG_AXIS = (161, 60)
 
 # Colores sRGB (de 0 a 1) de cada elemento del cuarto.
 FLOOR_TONES = np.array(
@@ -212,7 +216,7 @@ def _lamp_axis_point(distance: float) -> tuple[float, float, float]:
 
 
 def _build_lamp() -> pieces.Piece:
-    # Toda a la derecha del mouse (x > 147) y delante de la taza (z > 31), para que su
+    # Toda a la derecha del mouse (x > 147) y detrás de la taza (z < 55), para que su
     # caja no cruce las de ellos. Detrás de la Mac, desde la cámara parecía que la
     # lámpara salía de ella.
     shade_outer = pieces.cone_part(
@@ -248,18 +252,18 @@ def _build_laptop() -> pieces.Piece:
 
 
 def _build_mug() -> pieces.Piece:
-    body_outer = pieces.cylinder_part((166, DESK_TOP, 26), 4.5, 10, MUG_COLOR)
-    body_hole = functools.partial(
-        sdf.cylinder, base=(166, 77, 26), radius=3.5, height=12
-    )
+    x, z = MUG_AXIS
+    body_outer = pieces.cylinder_part((x, DESK_TOP, z), 4.5, 10, MUG_COLOR)
+    body_hole = functools.partial(sdf.cylinder, base=(x, 77, z), radius=3.5, height=12)
     parts = (
         pieces.carve(body_outer, body_hole),
-        pieces.cylinder_part((166, 77, 26), 3.5, 7, COFFEE_COLOR),
-        pieces.capsule_part((170, 84, 26), (173.5, 84, 26), 0.8, MUG_COLOR),
-        pieces.capsule_part((173.5, 84, 26), (173.5, 79, 26), 0.8, MUG_COLOR),
-        pieces.capsule_part((173.5, 79, 26), (170, 79, 26), 0.8, MUG_COLOR),
+        pieces.cylinder_part((x, 77, z), 3.5, 7, COFFEE_COLOR),
+        pieces.capsule_part((x + 4, 84, z), (x + 7.5, 84, z), 0.8, MUG_COLOR),
+        pieces.capsule_part((x + 7.5, 84, z), (x + 7.5, 79, z), 0.8, MUG_COLOR),
+        pieces.capsule_part((x + 7.5, 79, z), (x + 4, 79, z), 0.8, MUG_COLOR),
     )
-    return pieces.Piece("mug", parts, voxel_size=1)
+    # Lleva todas sus caras porque el avatar la levanta y la gira para tomar.
+    return pieces.Piece("mug", parts, voxel_size=1, sides=voxels.ALL_SIDES)
 
 
 def _build_chair() -> pieces.Piece:

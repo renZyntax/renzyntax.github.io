@@ -30,6 +30,7 @@ ON_THE_DESK = {"lamp", "monitor", "laptop", "keyboard", "mouse", "mug"}
 IN_THE_WALL = {"window", "window_glass"}
 OTHERS = {"certificates", "lamp_bulb", "monitor_screen", "skill_cubes", "badges"}
 PIECES = SHELL | ON_THE_FLOOR | ON_THE_DESK | IN_THE_WALL | OTHERS
+MOVING = {"stella", "mug"}
 
 # Lo que va metido en otra pieza a propósito: el vidrio en el marco, la pantalla en el
 # monitor, los cubos en el estante y los fotochecks en el perchero.
@@ -198,6 +199,18 @@ def test_desk_pieces_rest_on_the_desk(boxes):
             assert high[axis] <= desk_high[axis] + TOLERANCE_CM, name
 
 
+def test_mug_is_next_to_the_mouse(boxes):
+    """La taza va a la derecha del mouse, a menos de 12 cm y sin quedar al borde.
+
+    Ahí la alcanza el brazo derecho del avatar: lo pidió él el 2026-12-21.
+    """
+    mouse_low, mouse_high = boxes["mouse"]
+    mug_low, mug_high = boxes["mug"]
+    assert 0 < mug_low[0] - mouse_high[0] < 12
+    assert mug_low[2] < mouse_high[2], "queda más adelante que el mouse"
+    assert boxes["desk"][1][2] - mug_high[2] > 4, "queda al borde de la mesa"
+
+
 def test_pieces_do_not_overlap(boxes):
     """Ninguna pieza se mete en otra, salvo las que van una dentro de otra.
 
@@ -249,14 +262,14 @@ def test_stella_comes_bigger_and_facing_the_camera(glb):
 
 
 def test_furniture_shows_only_what_the_camera_sees(glb):
-    """Todo menos Stella lleva solo caras que miran a +X, +Y o +Z.
+    """Lo que no se mueve lleva solo caras que miran a +X, +Y o +Z.
 
     La cámara mira desde arriba y desde la esquina de adelante a la derecha: las caras
-    que miran a -X, -Y o -Z nunca se ven y solo harían pesar el archivo. Stella las
-    lleva todas, porque después se mueve y se da la vuelta.
+    que miran a -X, -Y o -Z nunca se ven y solo harían pesar el archivo. Stella y la
+    taza las llevan todas: ella camina y se da la vuelta, y la taza gira en la mano.
     """
     for node in glb.nodes:
-        if node.name == "stella":
+        if node.name in MOVING:
             continue
         corners = get_triangles(glb, node)
         normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])

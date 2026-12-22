@@ -7,6 +7,7 @@ Uso: .venv/bin/python build_scene.py --out CARPETA
 """
 
 import argparse
+import dataclasses
 import functools
 import gzip
 import sys
@@ -105,21 +106,47 @@ def _avatar_shadow_distance(
     return np.minimum(room.scene_distance(room_points), piece.distance(points))
 
 
-def build_avatar_nodes() -> list[gltf.SceneNode]:
-    """Arma el nodo del avatar sentado en cubitos."""
-    piece = avatar.build_avatar()
-    grid = voxels.voxelize(piece.distance, piece.bounds, piece.voxel_size)
-    shadow = functools.partial(
-        _avatar_shadow_distance, origin=piece.origin, piece=piece
+def _build_limb_mesh(
+    limb: avatar.Limb,
+    whole: pieces.Piece,
+    grid: voxels.VoxelGrid,
+) -> voxels.Mesh:
+    """Arma la malla de una parte del avatar, con su articulación en el (0, 0, 0).
+
+    Lo que se ve con el avatar quieto sale con el color y la sombra del avatar entero,
+    para que las partes juntas se vean como una sola figura. Lo que solo asoma cuando
+    la parte se mueve lleva la sombra de la parte sola.
+    """
+    piece = pieces.Piece(
+        limb.name, limb.parts, whole.voxel_size, limb.sides, anchor=whole.origin
     )
-    mesh = voxels.build_mesh(
+    own_grid = voxels.voxelize(piece.distance, whole.bounds, whole.voxel_size)
+    shown = voxels.build_mesh(
         grid,
-        piece,
-        sides=piece.sides,
-        shadow_distance=shadow,
+        whole,
+        sides=limb.sides,
+        shadow_distance=functools.partial(
+            _avatar_shadow_distance, origin=whole.origin, piece=whole
+        ),
         far_shadow_reach=room.ROOM_SHADOW_REACH,
+        only=own_grid.filled,
     )
-    return [gltf.SceneNode("avatar", mesh, translation=piece.origin)]
+    hidden = voxels.build_mesh(own_grid, piece, sides=limb.sides, covered_by=grid)
+    mesh = voxels.merge_meshes((shown, hidden))
+    to_joint = np.asarray(whole.origin) - np.asarray(limb.joint)
+    return dataclasses.replace(mesh, positions=mesh.positions + to_joint)
+
+
+def build_avatar_nodes() -> list[gltf.SceneNode]:
+    """Arma un nodo por cada parte del avatar, todas de la misma grilla de cubitos."""
+    whole = avatar.build_avatar()
+    grid = voxels.voxelize(whole.distance, whole.bounds, whole.voxel_size)
+    return [
+        gltf.SceneNode(
+            limb.name, _build_limb_mesh(limb, whole, grid), translation=limb.joint
+        )
+        for limb in avatar.build_limbs()
+    ]
 
 
 def build_avatar(path: Path) -> None:
