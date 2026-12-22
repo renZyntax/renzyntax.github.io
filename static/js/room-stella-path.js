@@ -27,6 +27,8 @@ const COMFORT = 26;
 const TURN_RADIUS = 14;
 const LOOK_AHEAD = 13;
 const TRACK_STEP = 1;
+// Sale derecho lo que mide su pecho hacia adelante: si no, empezaría ya doblada.
+const STRAIGHT_START = 8;
 // Se cansa de buscar: con un rastro más largo que esto, algo salió mal.
 const MAX_TRACK_LENGTH = 900;
 
@@ -209,7 +211,7 @@ export function followRoute(route, yaw) {
     const aim = aimPoint(route, travelled + LOOK_AHEAD);
     const wanted = angleBetween(heading, yawTowards([x, z], aim));
     const turn = Math.min(Math.max(wanted * 0.18, -maxTurn), maxTurn);
-    const next = heading + turn;
+    const next = track.length > STRAIGHT_START ? heading + turn : heading;
     track.push([...stepFrom([x, z], next, TRACK_STEP), next]);
   }
   return track;

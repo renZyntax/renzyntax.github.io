@@ -41,7 +41,17 @@ export const STAND = createPose({
   tail: [[0, 20], [0, 38], [0, 55], [0, 68], [0, 72], [0, 62], [0, 45]],
 });
 
-/** Sentada con huesos: calza con la figura entera, que la reemplaza al llegar. */
+/** De pie en un sitio chico, como la mesa o su cama: las cuatro patas juntas. */
+export const PERCH = createPose({
+  pelvis: { at: [0, 13.8, -4], pitch: 24 },
+  chest: { at: [0, 13.1, 4.2], pitch: -12 },
+  head: { at: [0, 18.8, 8.8] },
+  front: { at: [1.8, ANKLE, 4.6] },
+  hind: { at: [2, ANKLE, -2.6] },
+  tail: [[0, 40], [0, 64], [0, 80], [0, 88], [0, 86], [0, 74], [0, 56]],
+});
+
+/** Sentada con huesos: calza con la figura entera, que la va reemplazando al llegar. */
 export const SIT = createPose({
   seated: 1,
   pelvis: { at: [0, 5.2, -4.6], pitch: 55 },
@@ -71,6 +81,12 @@ export const CROUCH = createPose({
   hind: { at: [2.4, ANKLE, -4], heel: 28 },
   tail: [[0, -30], [0, -18], [0, -6], [0, 0], [0, 6], [0, 10], [0, 12]],
 });
+
+/** Agachada en la mesa: con la cola en alto y hacia adelante, por la lámpara de atrás. */
+export const DESK_CROUCH = {
+  ...CROUCH,
+  tail: [[0, 48], [0, 78], [0, 98], [0, 112], [0, 118], [0, 112], [0, 100]],
+};
 
 /** En el aire, estirada: las patas de adelante buscan dónde caer. */
 export const LEAP = createPose({

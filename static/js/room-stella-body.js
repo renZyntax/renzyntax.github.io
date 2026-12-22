@@ -32,9 +32,12 @@ const TAIL_BONES = 7;
 const NECK_LENGTH = 5;
 const HIND_FOOT_LENGTH = 3.6;
 
-// Hacia dónde se doblan las patas: el codo atrás y la rodilla adelante, apenas afuera.
-const ELBOW_SIDE = [0.12, 0, -1];
-const KNEE_SIDE = [0.25, 0, 1];
+// Hacia dónde se doblan las patas cuando cuelgan rectas: la rodilla adelante (1) y el codo
+// atrás (-1). Si la pata se levanta, ese lado gira con ella: así nunca se dobla al revés.
+// Las dos salen, además, un poco hacia afuera; y la rodilla, hacia arriba, para que no
+// pase el piso cuando va agachada y el talón queda justo detrás de la cadera.
+const KNEE = { sense: 1, outward: 0.25, upward: 1 };
+const ELBOW = { sense: -1, outward: 0.12, upward: 0 };
 // La paletilla resbala bajo la piel: suma este alcance a la pata de adelante.
 const SHOULDER_SLIDE = 1.6;
 
@@ -45,6 +48,12 @@ const CLOSED_LID = 0.75;
 const TONGUE_DEPTH = 1.1;
 // Las uñas guardadas quedan este tanto más adentro de la zarpa.
 const CLAW_DEPTH = 1.3;
+
+// Al sentarse, la figura entera crece desde el centro de su cuerpo mientras los huesos
+// adelgazan dentro de ella. Los dos son lo que les falta, o les sobra, en ese momento.
+const SEATED_CORE = [0, 7, -1];
+const SEATED_GROWTH = 0.22;
+const BONE_THINNING = 0.3;
 
 /**
  * De qué nodo del modelo sale cada pieza de su cuerpo. Las dos patas de adelante usan
@@ -106,6 +115,21 @@ function turnFrom({ yaw = 0, pitch = 0, roll = 0 }) {
   );
 }
 
+/** Lleva un punto de ella al cuarto, en cm. En el aire gira entera sobre `root.pivot`. */
+export function toRoom(root, point, size) {
+  const pivot = [0, root.pivot, 0];
+  const turned = rotate(turnFrom(root), subtract(point, pivot));
+  return add(root.at, scale(add(pivot, turned), size));
+}
+
+/** Al revés: en qué punto de ella queda uno del cuarto. */
+export function toBody(root, point, size) {
+  const pivot = [0, root.pivot, 0];
+  const [x, y, z, w] = turnFrom(root);
+  const flat = subtract(scale(subtract(point, root.at), 1 / size), pivot);
+  return add(pivot, rotate([-x, -y, -z, w], flat));
+}
+
 /** Lleva un punto de su lado izquierdo al otro lado. */
 const toSide = ([x, y, z], side) => [x * SIDES[side], y, z];
 
@@ -121,10 +145,14 @@ function layBone(from, to, along, yaw, restLength) {
 }
 
 /** Dobla una pata de dos huesos para que llegue a `goal`, y da el yaw del cuerpo a los dos. */
-function bendLeg(joint, upper, lower, goal, bendSide, yaw) {
+function bendLeg(joint, upper, lower, goal, bend, side, yaw) {
   const elbow = add(joint, scale(DOWN, upper));
   const rest = { shoulder: joint, elbow, wrist: add(elbow, scale(DOWN, lower)) };
   const bodyTurn = turnAround(UP, yaw);
+  // Vista desde el cuerpo, la dirección de la pata girada un cuarto de vuelta.
+  const reach = rotate(turnAround(UP, -yaw), normalize(subtract(goal, joint)));
+  const { sense, outward, upward } = bend;
+  const bendSide = [SIDES[side] * outward, sense * reach[2] + upward, -sense * reach[1]];
   const leg = solveArm(rest, goal, rotate(bodyTurn, bendSide));
   return {
     middle: leg.elbow,
@@ -145,8 +173,7 @@ function slideShoulder(rest, shoulder, goal) {
 function placeFrontLeg(rest, joint, side, paw, yaw) {
   const shoulder = slideShoulder(rest, joint, paw.at);
   const { frontUpper, frontLower } = rest;
-  const bend = toSide(ELBOW_SIDE, side);
-  const leg = bendLeg(shoulder, frontUpper, frontLower, paw.at, bend, yaw);
+  const leg = bendLeg(shoulder, frontUpper, frontLower, paw.at, ELBOW, side, yaw);
   const pawTurn = turnFrom({ yaw: yaw + (paw.yaw ?? 0), pitch: paw.pitch, roll: paw.roll });
   const parts = {
     [`front_upper_${side}`]: { at: shoulder, turn: leg.upperTurn },
@@ -169,7 +196,7 @@ function placeHindLeg(rest, pelvis, pelvisTurn, side, paw) {
   const toHeel = rotate(legTurn, [0, Math.sin(lift), -Math.cos(lift)]);
   const heel = add(paw.at, scale(toHeel, HIND_FOOT_LENGTH));
   const { hindUpper, hindLower } = rest;
-  const leg = bendLeg(hip, hindUpper, hindLower, heel, toSide(KNEE_SIDE, side), yaw);
+  const leg = bendLeg(hip, hindUpper, hindLower, heel, KNEE, side, yaw);
   const foot = layBone(leg.end, paw.at, DOWN, yaw, HIND_FOOT_LENGTH);
   return {
     [`hind_upper_${side}`]: { at: hip, turn: leg.upperTurn },
@@ -206,14 +233,31 @@ function placeHead({ at, yaw, pitch, roll }, lids, tongue) {
 
 /** Sentada, la figura entera; al lamerse, la pata de su izquierda se dobla. */
 function placeSeated(rest, pose) {
-  const still = turnFrom({});
-  const body = { sit_body: { at: rest.sitNeck, turn: still } };
+  const growth = 1 - SEATED_GROWTH * (1 - pose.seated);
+  const piece = (origin) => ({
+    at: add(SEATED_CORE, scale(subtract(origin, SEATED_CORE), growth)),
+    turn: turnFrom({}),
+    stretch: growth,
+    breath: growth - 1,
+  });
+  const body = { sit_body: piece(rest.sitNeck) };
   if (pose.lick > 0) {
     Object.assign(body, placeFrontLeg(rest, rest.sitShoulder, "left", pose.frontLeft, 0));
   } else {
-    body.sit_leg = { at: rest.sitShoulder, turn: still };
+    body.sit_leg = piece(rest.sitShoulder);
   }
   return body;
+}
+
+/** Los huesos, más delgados mientras la figura sentada los va tapando. */
+function placeThinBones(rest, pose) {
+  const thinning = BONE_THINNING * pose.seated;
+  return Object.fromEntries(
+    Object.entries(placeBones(rest, pose)).map(([name, part]) => [
+      name,
+      { ...part, breath: (part.breath ?? 0) - thinning },
+    ]),
+  );
 }
 
 /** De pie, echada o en el aire: el espinazo, las cuatro patas y la cola. */
@@ -254,23 +298,19 @@ export function mixPoses(from, to, share) {
  * veces más grande que en la vida real va en el cuarto.
  */
 export function placeStella(rest, pose, size) {
-  const { root } = pose;
-  const body = pose.seated === 1 ? placeSeated(rest, pose) : placeBones(rest, pose);
-  const parts = { ...body, ...placeHead(pose.head, pose.lids, pose.tongue) };
+  const { root, seated } = pose;
+  const parts = {
+    ...(seated < 1 ? placeThinBones(rest, pose) : {}),
+    ...(seated > 0 ? placeSeated(rest, pose) : {}),
+    ...placeHead(pose.head, pose.lids, pose.tongue),
+  };
 
-  // En el aire se inclina entera, alrededor de la mitad del cuerpo.
-  const pivot = [0, root.pivot, 0];
-  const rootTurn = turnFrom({ yaw: root.yaw, pitch: root.pitch });
-  const toRoom = (point) =>
-    scale(
-      add(root.at, scale(add(pivot, rotate(rootTurn, subtract(point, pivot))), size)),
-      0.01,
-    );
+  const rootTurn = turnFrom(root);
   return Object.fromEntries(
     Object.entries(parts).map(([name, { at, turn, stretch = 1, breath = 0 }]) => [
       name,
       {
-        position: toRoom(at),
+        position: scale(toRoom(root, at, size), 0.01),
         turn: combine(rootTurn, turn),
         scale: [size * (1 + breath), size * (1 + breath), size * stretch],
       },
