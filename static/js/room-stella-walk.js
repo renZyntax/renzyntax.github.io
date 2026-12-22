@@ -16,8 +16,11 @@ import {
 
 export const SIZE = 1.5;
 
-const WALK = { speed: 46, acceleration: 90 };
-const TURN = { speed: 170, acceleration: 520 };
+// `hindReach` es cuánto más adelante que quieta pisan las zarpas de atrás. Al andar hace
+// falta: si no, la pata llega estirada del todo atrás, se dobla entera bajo la cadera y la
+// rodilla da un latigazo.
+const WALK = { speed: 46, acceleration: 90, hindReach: 2 };
+const TURN = { speed: 170, acceleration: 520, hindReach: 0 };
 // Pasos por segundo de cada zarpa, y qué parte de cada paso está apoyada.
 const STEPS_PER_SECOND = 1.75;
 const SUPPORT = 0.64;
@@ -29,7 +32,8 @@ const PAWS = {
   hindRight: { phase: 0.5, side: -1, isFront: false },
   frontRight: { phase: 0.75, side: -1, isFront: true },
 };
-const LIFT = 2.3;
+// Cuánto levanta cada zarpa. La de atrás, menos: su pata es la que más se dobla.
+const LIFT = { front: 2.3, hind: 1.6 };
 // Con un paso de este largo ya levanta la zarpa entera; más corto, menos.
 const FULL_STEP = 9;
 // Al andar va un poco más baja que quieta, y el lomo sube y baja con cada paso.
@@ -59,14 +63,21 @@ export function smooth(share) {
   return t ** 3 * (t * (6 * t - 15) + 10);
 }
 
+/** Lo mismo, más parejo: así una zarpa o la cola no corren tanto a medio camino. */
+export function glide(share) {
+  const t = clamp(share, 0, 1);
+  return t ** 2 * (3 - 2 * t);
+}
+
 /** Cuánto lleva recorrido en cada momento: arranca, sigue parejo y frena. */
-function createProfile(length, { speed, acceleration }) {
+function createProfile(length, { speed, acceleration, hindReach }) {
   const top = Math.min(speed, Math.sqrt(length * acceleration));
   const ramp = top / acceleration;
   const cruise = top > 0 ? length / top - ramp : 0;
   const seconds = cruise + 2 * ramp;
   return {
     seconds,
+    hindReach,
     progressAt(time) {
       const t = clamp(time, 0, seconds);
       if (t < ramp) return (acceleration * t * t) / 2;
@@ -92,23 +103,28 @@ export function toLocal(root, [x, z], height) {
   ];
 }
 
-/** Dónde apoya una zarpa si el pecho o la cadera están ahí: como quieta. */
-function restingPaw({ side, isFront }, [x, z, yaw], { base, heightAt }) {
+/**
+ * Dónde apoya una zarpa si el pecho o la cadera están ahí: como quieta o, con `reach`,
+ * esos centímetros más adelante.
+ */
+function restingPaw({ side, isFront }, [x, z, yaw], { base, heightAt }, reach) {
   const paw = isFront ? base.frontLeft : base.hindLeft;
   const trunk = isFront ? base.chest : base.pelvis;
-  const ahead = stepFrom([x, z], yaw, (paw.at[2] - trunk.at[2]) * SIZE);
+  const ahead = stepFrom([x, z], yaw, (paw.at[2] - trunk.at[2] + reach) * SIZE);
   const point = stepFrom(ahead, yaw + 90, side * paw.at[0] * SIZE);
   return { point, yaw, height: heightAt(point) };
 }
 
 /** Una zarpa en un momento: apoyada donde pisó, o en el aire hacia el próximo apoyo. */
-function pawAt(paw, time, seconds, framesAt, ground) {
+function pawAt(paw, time, profile, framesAt, ground) {
+  const { seconds, hindReach } = profile;
   const part = paw.isFront ? "chest" : "pelvis";
   const contact = (count) => {
     const start = (count + paw.phase) / STEPS_PER_SECOND;
     // La que ya estaba en el piso al empezar sigue donde estaba: si no, daría un salto.
     const middle = start <= 0 ? 0 : start + SUPPORT / 2 / STEPS_PER_SECOND;
-    return restingPaw(paw, framesAt(Math.min(middle, seconds))[part], ground);
+    const reach = paw.isFront ? 0 : hindReach * profile.effortAt(middle);
+    return restingPaw(paw, framesAt(Math.min(middle, seconds))[part], ground, reach);
   };
   const cycle = time * STEPS_PER_SECOND - paw.phase;
   const count = Math.floor(cycle);
@@ -120,7 +136,8 @@ function pawAt(paw, time, seconds, framesAt, ground) {
   const start = Math.max(end - SWING_SECONDS, 0);
   const share = clamp((time - start) / (end - start), 0, 1);
   const to = contact(count + 1);
-  const eased = smooth(share);
+  const eased = glide(share);
+  const lift = paw.isFront ? LIFT.front : LIFT.hind;
   const step = Math.hypot(to.point[0] - from.point[0], to.point[1] - from.point[1]) / SIZE;
   const turned = angleBetween(from.yaw, to.yaw);
   const effort = Math.min(Math.max(step, Math.abs(turned) / 6) / FULL_STEP, 1);
@@ -128,7 +145,7 @@ function pawAt(paw, time, seconds, framesAt, ground) {
     point: from.point.map((value, i) => value + (to.point[i] - value) * eased),
     yaw: from.yaw + turned * eased,
     height: from.height + (to.height - from.height) * eased,
-    lift: LIFT * effort * Math.sin(Math.PI * share) ** 1.2,
+    lift: lift * effort * Math.sin(Math.PI * share) ** 1.2,
     share,
     step: effort,
   };
@@ -141,7 +158,6 @@ const pawPitch = ({ share, step }) =>
 /** La pose entera a un momento del paso. */
 function poseAt(time, profile, framesAt, lookAhead, ground) {
   const { base, rampAt } = ground;
-  const { seconds } = profile;
   const frames = framesAt(time);
   const [x, z, yaw] = frames.center;
   const root = { at: [x, rampAt([x, z]), z], yaw, pitch: 0, pivot: base.root.pivot };
@@ -173,7 +189,7 @@ function poseAt(time, profile, framesAt, lookAhead, ground) {
 
   const paws = Object.fromEntries(
     Object.entries(PAWS).map(([name, paw]) => {
-      const now = pawAt(paw, time, seconds, framesAt, ground);
+      const now = pawAt(paw, time, profile, framesAt, ground);
       const at = toLocal(root, now.point, now.height);
       // El giro de una zarpa se cuenta desde su pecho o su cadera: así, apoyada, no rota.
       const trunk = paw.isFront ? chest : pelvis;

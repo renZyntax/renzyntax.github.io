@@ -9,7 +9,7 @@ import { add, distance, mix } from "./room-arm.js";
 import { mixPoses, toBody, toRoom } from "./room-stella-body.js";
 import { angleBetween } from "./room-stella-path.js";
 import { LAND, LEAP } from "./room-stella-poses.js";
-import { SIZE, clamp, smooth } from "./room-stella-walk.js";
+import { SIZE, clamp, glide, smooth } from "./room-stella-walk.js";
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -72,7 +72,7 @@ function mixTails(from, to, share) {
   const isAround = from.some(([yaw], i) => Math.abs(to[i][0] - yaw) > TAIL_AROUND);
   if (!isAround) return mixPoses(from, to, smooth(share));
   const turned = smooth((share - 0.2) / 0.6);
-  const raised = smooth(share / 0.4) - smooth((share - 0.6) / 0.4);
+  const raised = glide(share / 0.4) - glide((share - 0.6) / 0.4);
   return mixPoses(from, to, turned).map(([yaw, pitch]) => [
     yaw,
     pitch + (RAISED_TAIL - pitch) * raised,

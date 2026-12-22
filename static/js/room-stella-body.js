@@ -34,10 +34,12 @@ const HIND_FOOT_LENGTH = 3.6;
 
 // Hacia dónde se doblan las patas cuando cuelgan rectas: la rodilla adelante (1) y el codo
 // atrás (-1). Si la pata se levanta, ese lado gira con ella: así nunca se dobla al revés.
-// Las dos salen, además, un poco hacia afuera; y la rodilla, hacia arriba, para que no
-// pase el piso cuando va agachada y el talón queda justo detrás de la cadera.
-const KNEE = { sense: 1, outward: 0.25, upward: 1 };
-const ELBOW = { sense: -1, outward: 0.12, upward: 0 };
+// Las dos salen, además, un poco hacia afuera. Con `isLevel`, si la pata va casi echada
+// hacia atrás, la rodilla sale solo de costado: hacia adelante quedaría bajo el piso.
+const KNEE = { sense: 1, outward: 0.25, isLevel: true };
+const ELBOW = { sense: -1, outward: 0.12, isLevel: false };
+// Mientras más alto, más echada tiene que ir la pata para que eso se note.
+const LEVEL_POWER = 4;
 // La paletilla resbala bajo la piel: suma este alcance a la pata de adelante.
 const SHOULDER_SLIDE = 1.6;
 
@@ -149,10 +151,19 @@ function bendLeg(joint, upper, lower, goal, bend, side, yaw) {
   const elbow = add(joint, scale(DOWN, upper));
   const rest = { shoulder: joint, elbow, wrist: add(elbow, scale(DOWN, lower)) };
   const bodyTurn = turnAround(UP, yaw);
-  // Vista desde el cuerpo, la dirección de la pata girada un cuarto de vuelta.
-  const reach = rotate(turnAround(UP, -yaw), normalize(subtract(goal, joint)));
-  const { sense, outward, upward } = bend;
-  const bendSide = [SIDES[side] * outward, sense * reach[2] + upward, -sense * reach[1]];
+  // Vista desde el cuerpo, la dirección de la pata y sus dos lados en ángulo recto: la pata
+  // girada un cuarto de vuelta y hacia el costado. Con cualquier otro par, una pata que
+  // cruza al otro lado podría apuntar justo hacia donde se dobla, y la rodilla saltaría.
+  const [x, y, z] = rotate(turnAround(UP, -yaw), normalize(subtract(goal, joint)));
+  const flat = Math.hypot(y, z);
+  const turned = [0, z / flat, -y / flat];
+  const sideways = [flat, (-x * y) / flat, (-x * z) / flat];
+  const { sense, outward, isLevel } = bend;
+  const level = isLevel ? Math.max(-z / flat, 0) ** LEVEL_POWER : 0;
+  const bendSide = add(
+    scale(turned, sense * (1 - level)),
+    scale(sideways, SIDES[side] * outward),
+  );
   const leg = solveArm(rest, goal, rotate(bodyTurn, bendSide));
   return {
     middle: leg.elbow,
