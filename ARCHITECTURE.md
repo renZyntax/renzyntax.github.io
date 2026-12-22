@@ -18,7 +18,8 @@ Stella. Por eso pide cuatro cosas:
 
 Hoy el sitio tiene la portada simple, cinco páginas (Sobre mí, Proyectos, Certificados,
 Habilidades y Eventos), la 404 y el cuarto en `/cuarto/`, al que lleva la tecla «Mi
-workspace en 3D» de la portada. Todavía está quieto.
+workspace en 3D» de la portada. Ahí ya se mueven la pantalla, que se va escribiendo, y el
+vapor del café; mi avatar y Stella todavía están quietos.
 
 ## Vista general
 
@@ -65,8 +66,11 @@ sigue en pie.
 | `build_card.py` | Arma la tarjeta: abre `card.html` en un navegador sin ventana y guarda la captura en `static/tarjeta.png` |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
-| `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara |
-| `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre y los dos fondos |
+| `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara y lo que se anima |
+| `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre, los dos fondos y los cuadros por segundo |
+| `static/js/room-monitor.js` | Cálculos puros de la pantalla: sus paneles, lo que se va escribiendo y el cursor |
+| `static/js/room-avatar.js` | Cálculos puros de lo que hace mi avatar: por ahora, los ratos en que teclea |
+| `static/js/room-steam.js` | Cálculo puro del vapor del café |
 | `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
 | `static/js/stella.js` | El salto de Stella en las páginas: mira el scroll, la cambia de línea y anima su dibujo |
 | `static/js/stella-path.js` | Cálculos puros del salto: qué línea le toca, hacia dónde mira, cuánto dura y por dónde va |
@@ -228,6 +232,8 @@ Cada regla tiene una revisión que falla si se rompe:
 - Stella llega a la última línea al bajar y vuelve a la primera al subir. Mira hacia
   donde salta y al caer no voltea. Si el equipo pide menos movimiento, sigue dormida
   (`tools/check-page.mjs`, en local).
+- El cuarto se mueve y, si el equipo pide menos movimiento, queda quieto
+  (`tools/check-page.mjs`, en local).
 - Lo que pide cada página va con ruta desde la raíz, como `/css/site.css`, porque la
   404 se muestra en cualquier dirección (`test_not_found_page.py` y
   `test_room_page.py`).
@@ -251,17 +257,18 @@ solo puede leer el repo, y los permisos para publicar van solo en la segunda: es
 turno.
 
 Las pruebas son la especificación: el docstring de cada archivo de `tests/` dice qué
-exige. `room-view.js` no toca la página, así que sus cálculos (los fondos, el giro con
-el cursor y el encuadre) se prueban con Node, sin navegador; `room.js` se queda con lo
-que sí toca la página y WebGL. `stella-path.js` y `stella.js` se reparten igual. Ese
-reparto se llama *núcleo funcional y capa imperativa* (functional core, imperative
-shell).
+exige. `room-view.js`, `room-monitor.js`, `room-avatar.js` y `room-steam.js` no tocan la
+página, así que sus cálculos (los fondos, el encuadre, lo que se escribe, el vapor) se
+prueban con Node, sin navegador; `room.js` se queda con lo que sí toca la página y WebGL.
+`stella-path.js` y `stella.js` se reparten igual. Ese reparto se llama *núcleo funcional
+y capa imperativa* (functional core, imperative shell). Lo que depende del azar lo recibe
+de afuera, así que las pruebas le pasan uno que se repite.
 
 `tools/check-page.mjs` corre en local, después de `build_site.py`. Sirve `dist/` con
 gzip, como GitHub Pages, y abre cada página en un navegador sin ventana, en tamaño de
 celular (390 px) y de escritorio (1440 px). Revisa desborde, letras, contraste (WCAG
-2.2, nivel AA), los saltos de Stella, enlaces, teclado, carga sin JavaScript, consola
-y peso, y deja capturas para mirarlas.
+2.2, nivel AA), los saltos de Stella, que el cuarto se mueva, enlaces, teclado, carga sin
+JavaScript, consola y peso, y deja capturas para mirarlas.
 
 ## En el navegador
 
@@ -272,11 +279,14 @@ y peso, y deja capturas para mirarlas.
   primero `?theme=` en la dirección, luego lo guardado en `localStorage` y, si no hay
   nada, el modo del equipo. Así la página no parpadea. Que el script vaya en el
   `<head>` y antes de los estilos lo revisa `test_room_page.py`, en la página generada.
-- La escena se dibuja solo cuando algo cambia: al mover el mouse, al cambiar el fondo o
-  el tamaño de la ventana. Quieta, no gasta batería. Esto se llama *renderizado bajo
-  demanda*.
-- La cámara sigue al mouse, no al dedo, y se queda quieta si el equipo pide menos
-  movimiento (`prefers-reduced-motion`).
+- La escena se dibuja en cada cuadro, con `requestAnimationFrame`, que el navegador
+  detiene si la pestaña no se ve. Lo que se anima avanza por segundos y no por cuadros:
+  va igual de rápido a 30 que a 120 por segundo.
+- Si el equipo pide menos movimiento (`prefers-reduced-motion`), el bucle no corre: la
+  cámara no sigue al mouse, la pantalla sale llena y sin vapor, y se dibuja solo al
+  cambiar el fondo o el tamaño de la ventana. Esto se llama *renderizado bajo demanda*.
+- La cámara sigue al mouse, no al dedo.
+- `/cuarto/?medir` muestra los cuadros por segundo en una esquina.
 - En las páginas, Stella va a la última línea que ya pasaste. Tu punto de lectura se
   calcula: al comienzo está al 30 % de la pantalla y al final de la página, al 100 %. Así
   llega a todas las líneas, también en las páginas cortas. Para que no vaya y venga en el
@@ -288,11 +298,13 @@ y peso, y deja capturas para mirarlas.
   lectores de pantalla anuncian (`role="status"`).
 - El monitor dibuja la forma de `dwindle_split.py`, de mi repo
   [kitty-estilo-hyprland](https://github.com/renZyntax/kitty-estilo-hyprland): cada
-  línea es una barra con el color de su sintaxis, sin el texto.
+  línea es una barra con el color de su sintaxis, sin el texto. En el panel de la
+  izquierda se va escribiendo por ratos, con su cursor, y sube una línea cuando se llena.
+  La textura se vuelve a subir solo cuando cambia, unas 12 veces por segundo.
 
 ## Límites conocidos
 
-- Three.js se sirve sin minificar: son unos 460 KB de los 1 290 KB comprimidos que baja
+- Three.js se sirve sin minificar: son unos 460 KB de los 1 390 KB comprimidos que baja
   la primera visita a `/cuarto/`. Empaquetado y minificado con esbuild, bajaría a unos
   160 KB.
 - Los dos modelos pesan unos 775 KB comprimidos. Con la compresión meshopt de gltfpack,

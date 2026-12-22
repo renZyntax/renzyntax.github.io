@@ -9,9 +9,9 @@ lo dice; los modelos traen las piezas que la página ilumina, y la luz de la lá
 apunta al mismo punto que en scene/room.py.
 
 El script que elige el fondo y las funciones de static/js/room-view.js se prueban con
-Node, en tests/room-page.test.mjs. Que ese script vaya en el <head> y antes de los
-estilos se revisa aquí, en la página generada, porque el <head> lo arma
-templates/base.html.
+Node, en tests/room-page.test.mjs; lo que se mueve, en tests/room-motion.test.mjs. Que
+ese script vaya en el <head> y antes de los estilos se revisa aquí, en la página
+generada, porque el <head> lo arma templates/base.html.
 """
 
 import json
@@ -50,9 +50,9 @@ THREE_FILES = (
     "LICENSE",
 )
 
-# Las piezas de cuarto.glb que la página cambia (el foco, la pantalla y el vidrio) y
-# Stella, que nombra la descripción del lienzo.
-ROOM_PIECES = {"lamp_bulb", "monitor_screen", "window_glass", "stella"}
+# Las piezas de cuarto.glb que la página cambia (el foco, la pantalla y el vidrio), la
+# taza, de donde sale el vapor, y Stella, que nombra la descripción del lienzo.
+ROOM_PIECES = {"lamp_bulb", "monitor_screen", "window_glass", "mug", "stella"}
 
 CANVAS_LABEL = (
     "Mi workspace en cubitos: estoy de espaldas, programando en mi Mac, y mi gata "

@@ -1,10 +1,28 @@
 // Escena 3D de /cuarto/: carga cuarto.glb y avatar.glb, enciende la lámpara y el
-// monitor de noche, cambia de tema y gira suavemente la cámara con el cursor.
+// monitor de noche, cambia de tema, gira suavemente la cámara con el cursor y mueve lo
+// que se mueve: el código de la pantalla y el vapor del café. Con
+// prefers-reduced-motion: reduce, todo se queda quieto.
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CODE_LINES } from "./monitor-code.js";
+import { advanceRhythm, startRhythm } from "./room-avatar.js";
+import {
+  PANELS,
+  SCREEN_HEIGHT,
+  SCREEN_WIDTH,
+  TITLE_HEIGHT,
+  advanceWriting,
+  caretBox,
+  codeBars,
+  hasChanged,
+  rowCount,
+  startWriting,
+  stillWriting,
+  visibleCode,
+} from "./room-monitor.js";
+import { PUFF_COUNT, steamPuff } from "./room-steam.js";
 import {
   BASE_AZIMUTH,
   BASE_POLAR,
@@ -12,6 +30,7 @@ import {
   approach,
   cameraOffset,
   fitHalfSize,
+  frameRate,
   frustumHalfHeight,
   nextTheme,
   pointerOffset,
@@ -21,10 +40,16 @@ const LAMP_TARGET = [1.4, 0.76, 0.48];
 
 const CAMERA_DISTANCE = 10;
 const APPROACH_RATE = 6;
-const ANGLE_EPSILON = 0.01;
+// Al volver a la pestaña, el primer cuadro llega tarde: sin este tope, todo saltaría.
+const MAX_FRAME_SECONDS = 0.1;
 const DAY_WINDOW_GLASS = new THREE.Color("#9cc6e4");
-const SCREEN_WIDTH = 512;
-const SCREEN_HEIGHT = 288;
+const CARET_COLOR = "#00ffff";
+const PANEL_BORDER = 2;
+const PANEL_RADIUS = 6;
+const STEAM_COLOR = "#f4f1ea";
+// El café queda 2 cm por debajo del borde de la taza (_build_mug, en scene/room.py).
+const COFFEE_DEPTH = 0.02;
+const RATE_REFRESH_MS = 500;
 
 const CODE_COLORS = {
   k: "#c792ea",
@@ -52,103 +77,125 @@ function traceRoundedRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
-/** Dibuja el layout dwindle de kitty con las barras de CODE_LINES en una textura. */
-function createMonitorTexture() {
+/** Dibuja un panel de kitty con sus barras de código y, si lo hay, su cursor. */
+function drawPanel(ctx, panel, code, caret = null) {
+  ctx.save();
+  traceRoundedRect(ctx, panel.x, panel.y, panel.width, panel.height, PANEL_RADIUS);
+  ctx.clip();
+  ctx.fillStyle = panel.titleColor;
+  ctx.fillRect(panel.x, panel.y, panel.width, TITLE_HEIGHT);
+  for (const bar of codeBars(panel, code)) {
+    ctx.fillStyle = CODE_COLORS[bar.token] ?? CODE_COLORS.t;
+    ctx.fillRect(bar.x, bar.y, bar.width, bar.height);
+  }
+  if (caret) {
+    ctx.fillStyle = CARET_COLOR;
+    ctx.fillRect(caret.x, caret.y, caret.width, caret.height);
+  }
+  ctx.restore();
+
+  traceRoundedRect(
+    ctx,
+    panel.x + PANEL_BORDER / 2,
+    panel.y + PANEL_BORDER / 2,
+    panel.width - PANEL_BORDER,
+    panel.height - PANEL_BORDER,
+    PANEL_RADIUS,
+  );
+  ctx.strokeStyle = panel.borderColor;
+  ctx.lineWidth = PANEL_BORDER;
+  ctx.stroke();
+}
+
+/** Dibuja la pantalla: lo escrito hasta ahora y, a la derecha, dos paneles fijos. */
+function drawMonitor(ctx, writing) {
+  const [editor, ...terminals] = PANELS;
+  const editorRows = rowCount(editor);
+
+  ctx.fillStyle = "#011627";
+  ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+  drawPanel(
+    ctx,
+    editor,
+    visibleCode(CODE_LINES, writing, editorRows),
+    caretBox(editor, CODE_LINES, writing),
+  );
+
+  let firstLine = editorRows;
+  for (const panel of terminals) {
+    const lastLine = firstLine + rowCount(panel);
+    drawPanel(ctx, panel, CODE_LINES.slice(firstLine, lastLine));
+    firstLine = lastLine;
+  }
+}
+
+/** Crea la pantalla: su textura y cómo mostrar en ella lo escrito. */
+function createMonitorScreen() {
   const screenCanvas = document.createElement("canvas");
   screenCanvas.width = SCREEN_WIDTH;
   screenCanvas.height = SCREEN_HEIGHT;
   const ctx = screenCanvas.getContext("2d");
-
-  ctx.fillStyle = "#011627";
-  ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-
-  const margin = 8;
-  const gap = 8;
-  const border = 2;
-  const radius = 6;
-  const titleHeight = 8;
-  const colWidth = (SCREEN_WIDTH - margin * 2 - gap) / 2;
-  const fullHeight = SCREEN_HEIGHT - margin * 2;
-  const rightHeight = (fullHeight - gap) / 2;
-  const rightX = margin + colWidth + gap;
-
-  const panels = [
-    {
-      x: margin,
-      y: margin,
-      width: colWidth,
-      height: fullHeight,
-      borderColor: "#00ffff",
-      titleColor: "#00ffff",
-    },
-    {
-      x: rightX,
-      y: margin,
-      width: colWidth,
-      height: rightHeight,
-      borderColor: "#ff3333",
-      titleColor: "#125461",
-    },
-    {
-      x: rightX,
-      y: margin + rightHeight + gap,
-      width: colWidth,
-      height: rightHeight,
-      borderColor: "#ff3333",
-      titleColor: "#125461",
-    },
-  ];
-
-  const padX = 8;
-  const padY = 6;
-  const charWidth = 3;
-  const barHeight = 4;
-  const lineStep = 7;
-  let lineIndex = 0;
-
-  for (const panel of panels) {
-    ctx.save();
-    traceRoundedRect(ctx, panel.x, panel.y, panel.width, panel.height, radius);
-    ctx.clip();
-
-    ctx.fillStyle = panel.titleColor;
-    ctx.fillRect(panel.x, panel.y, panel.width, titleHeight);
-
-    const contentLeft = panel.x + padX;
-    const contentRight = panel.x + panel.width - padX;
-    const maxY = panel.y + panel.height - padY;
-    let y = panel.y + titleHeight + padY;
-
-    while (lineIndex < CODE_LINES.length && y + barHeight <= maxY) {
-      const line = CODE_LINES[lineIndex];
-      for (const [column, length, token] of line) {
-        const barX = contentLeft + column * charWidth;
-        const barWidth = Math.min(length * charWidth, contentRight - barX);
-        if (barWidth <= 0) continue;
-        ctx.fillStyle = CODE_COLORS[token] ?? "#d6deeb";
-        ctx.fillRect(barX, y, barWidth, barHeight);
-      }
-      y += lineStep;
-      lineIndex += 1;
-    }
-    ctx.restore();
-
-    traceRoundedRect(
-      ctx,
-      panel.x + border / 2,
-      panel.y + border / 2,
-      panel.width - border,
-      panel.height - border,
-      radius,
-    );
-    ctx.strokeStyle = panel.borderColor;
-    ctx.lineWidth = border;
-    ctx.stroke();
-  }
-
   const texture = new THREE.CanvasTexture(screenCanvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+
+  return {
+    texture,
+    show(writing) {
+      drawMonitor(ctx, writing);
+      texture.needsUpdate = true;
+    },
+  };
+}
+
+/** Crea el vapor sobre el café: cubitos iguales que se mueven en una sola llamada. */
+function createSteam(mug) {
+  const { min, max } = new THREE.Box3().setFromObject(mug);
+  // El asa sale hacia x: el centro de la taza se mide con su fondo, que es redondo.
+  const radius = (max.z - min.z) / 2;
+  const steam = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: STEAM_COLOR, roughness: 1 }),
+    PUFF_COUNT,
+  );
+  steam.position.set(min.x + radius, max.y - COFFEE_DEPTH, min.z + radius);
+  steam.frustumCulled = false;
+
+  const matrix = new THREE.Matrix4();
+  return {
+    mesh: steam,
+    show(seconds) {
+      for (let index = 0; index < PUFF_COUNT; index += 1) {
+        const { x, y, z, size } = steamPuff(index, seconds);
+        matrix.makeScale(size, size, size).setPosition(x, y, z);
+        steam.setMatrixAt(index, matrix);
+      }
+      steam.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+/** Con ?medir en la dirección, muestra los cuadros por segundo en una esquina. */
+function createRateLabel(stage) {
+  if (!new URLSearchParams(window.location.search).has("medir")) return null;
+  const label = document.createElement("p");
+  label.className = "room-rate";
+  stage.append(label);
+
+  let times = [];
+  let shownAt = 0;
+  return {
+    count(now) {
+      times = times.filter((time) => time > now - 1000);
+      times.push(now);
+      if (now - shownAt < RATE_REFRESH_MS) return;
+      shownAt = now;
+      label.textContent = `${frameRate(times)} cuadros por segundo`;
+    },
+    showStill() {
+      times = [];
+      label.textContent = "Quieto: tu equipo pide menos movimiento";
+    },
+  };
 }
 
 /** Asigna UV planas sobre X e Y desde la caja de la geometría. */
@@ -256,15 +303,16 @@ async function initRoom() {
     scene.add(lampLight, lampLight.target);
   }
 
+  let screen = null;
   let screenMaterial = null;
   let monitorLight = null;
   const monitorScreen = roomModel.getObjectByName("monitor_screen");
   if (monitorScreen) {
-    const screenTexture = createMonitorTexture();
+    screen = createMonitorScreen();
     screenMaterial = new THREE.MeshStandardMaterial({
-      map: screenTexture,
+      map: screen.texture,
       emissive: new THREE.Color("#ffffff"),
-      emissiveMap: screenTexture,
+      emissiveMap: screen.texture,
       emissiveIntensity: 0,
       vertexColors: false,
       flatShading: true,
@@ -285,6 +333,10 @@ async function initRoom() {
     );
     scene.add(monitorLight);
   }
+
+  const mug = roomModel.getObjectByName("mug");
+  const steam = mug ? createSteam(mug) : null;
+  if (steam) scene.add(steam.mesh);
 
   const roomBox = new THREE.Box3().setFromObject(roomModel);
   const centerVec = roomBox.getCenter(new THREE.Vector3());
@@ -307,6 +359,10 @@ async function initRoom() {
   let targetPolar = 0;
   let frameId = null;
   let lastFrameTime = 0;
+  let sceneSeconds = 0;
+  let rhythm = startRhythm(Math.random);
+  let writing = startWriting();
+  const rateLabel = createRateLabel(canvas.parentElement);
 
   function applyTheme(name) {
     const theme = THEMES[name];
@@ -369,44 +425,66 @@ async function initRoom() {
     renderer.render(scene, camera);
   }
 
-  function needsMotion() {
-    return (
-      Math.abs(currentAzimuth - targetAzimuth) >= ANGLE_EPSILON ||
-      Math.abs(currentPolar - targetPolar) >= ANGLE_EPSILON
-    );
+  /** Avanza lo que se mueve en la escena: lo que se escribe y el vapor. */
+  function moveScene(seconds) {
+    sceneSeconds += seconds;
+    rhythm = advanceRhythm(rhythm, seconds, Math.random);
+    const written = advanceWriting(CODE_LINES, writing, seconds, rhythm.isTyping);
+    if (screen && hasChanged(writing, written)) screen.show(written);
+    writing = written;
+    steam?.show(sceneSeconds);
   }
 
   function step(now) {
-    frameId = null;
-    const seconds = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.1);
+    frameId = requestAnimationFrame(step);
+    const elapsed = Math.max((now - lastFrameTime) / 1000, 0);
+    const seconds = Math.min(elapsed, MAX_FRAME_SECONDS);
     lastFrameTime = now;
 
     currentAzimuth = approach(currentAzimuth, targetAzimuth, seconds, APPROACH_RATE);
     currentPolar = approach(currentPolar, targetPolar, seconds, APPROACH_RATE);
-
-    if (needsMotion()) {
-      render();
-      frameId = requestAnimationFrame(step);
-    } else {
-      currentAzimuth = targetAzimuth;
-      currentPolar = targetPolar;
-      render();
-    }
-  }
-
-  function requestMotion() {
-    if (frameId !== null || !needsMotion()) return;
-    lastFrameTime = performance.now();
-    frameId = requestAnimationFrame(step);
+    moveScene(seconds);
+    render();
+    rateLabel?.count(now);
   }
 
   function resetTarget() {
     targetAzimuth = 0;
     targetPolar = 0;
-    requestMotion();
+  }
+
+  /** Deja la escena como una foto: la pantalla llena, sin vapor y la cámara de frente. */
+  function showStillScene() {
+    cancelAnimationFrame(frameId);
+    frameId = null;
+    resetTarget();
+    currentAzimuth = 0;
+    currentPolar = 0;
+    screen?.show(stillWriting(PANELS[0]));
+    if (steam) steam.mesh.visible = false;
+    rateLabel?.showStill();
+    render();
+  }
+
+  /** Echa a andar la escena. El navegador para el bucle si la pestaña no se ve. */
+  function startMotion() {
+    screen?.show(writing);
+    if (steam) steam.mesh.visible = true;
+    moveScene(0);
+    render();
+    lastFrameTime = performance.now();
+    frameId = requestAnimationFrame(step);
   }
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function updateMotion() {
+    if (reducedMotion.matches) {
+      showStillScene();
+    } else if (frameId === null) {
+      startMotion();
+    }
+  }
+
   window.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse" || reducedMotion.matches) return;
     const offset = pointerOffset(
@@ -417,7 +495,6 @@ async function initRoom() {
     );
     targetAzimuth = offset.azimuth;
     targetPolar = offset.polar;
-    requestMotion();
   });
   document.documentElement.addEventListener("pointerleave", resetTarget);
   window.addEventListener("blur", resetTarget);
@@ -438,7 +515,8 @@ async function initRoom() {
   if (canvas.clientWidth && canvas.clientHeight) {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   }
-  render();
+  updateMotion();
+  reducedMotion.addEventListener("change", updateMotion);
 
   new ResizeObserver(() => {
     const width = canvas.clientWidth;

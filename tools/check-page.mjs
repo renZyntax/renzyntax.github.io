@@ -1,7 +1,7 @@
 /* Sirve dist/ por HTTP con un servidor propio, abre cada página en un navegador sin
-   ventana y revisa desborde, letras, contraste, los saltos de Stella, enlaces, teclado,
-   carga sin JavaScript, consola y peso comprimido en celular y escritorio. Deja capturas
-   para mirarlas a ojo.
+   ventana y revisa desborde, letras, contraste, los saltos de Stella, el movimiento del
+   cuarto, enlaces, teclado, carga sin JavaScript, consola y peso comprimido en celular y
+   escritorio. Deja capturas para mirarlas a ojo.
 
    Usa un perfil desechable: no toca tu navegador de uso diario.
    Antes de correrlo, genera el sitio con:  .venv/bin/python build_site.py
@@ -702,11 +702,16 @@ try {
     await sleep(150);
   }
 
+  /** Captura lo que se ve ahora, como PNG en base64. */
+  async function capture() {
+    const { result } = await send("Page.captureScreenshot", { format: "png" });
+    return result.data;
+  }
+
   async function shot(name) {
     await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
     await sleep(150);
-    const { result } = await send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(path.join(SHOTS_DIR, `${name}.png`), Buffer.from(result.data, "base64"));
+    writeFileSync(path.join(SHOTS_DIR, `${name}.png`), Buffer.from(await capture(), "base64"));
   }
 
   async function checkLinks(route, pageUrl) {
@@ -1027,6 +1032,43 @@ try {
     await send("Emulation.setEmulatedMedia", { features: [] });
   }
 
+  /** Espera a que el cuarto se dibuje. Devuelve "yes", o el error si no pudo. */
+  async function waitForRoom(timeoutMs = 10_000) {
+    const deadline = Date.now() + timeoutMs;
+    let state = "";
+    while (!state && Date.now() < deadline) {
+      state = await evaluate(`document.body.dataset.error ?? document.body.dataset.ready ?? ""`);
+      if (!state) await sleep(50);
+    }
+    return state || "no cargó a tiempo";
+  }
+
+  async function checkRoomMotion(label) {
+    if (!await evaluate(`document.getElementById("room") !== null`)) return;
+    const changesWith = async preference => {
+      await setReducedMotion(preference);
+      await sleep(200);
+      const before = await capture();
+      await sleep(500);
+      return await capture() !== before;
+    };
+
+    const state = await waitForRoom();
+    check(`${label}: el cuarto se dibuja`, state === "yes", state);
+    if (state !== "yes") return;
+    check(
+      `${label}: el cuarto se mueve`,
+      await changesWith("no-preference"),
+      "dos capturas seguidas salieron iguales",
+    );
+    check(
+      `${label}: con menos movimiento, el cuarto queda quieto`,
+      !await changesWith("reduce"),
+      "dos capturas seguidas salieron distintas",
+    );
+    await send("Emulation.setEmulatedMedia", { features: [] });
+  }
+
   async function measureWeight(pageUrl) {
     await send("Network.enable");
     await send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -1159,6 +1201,7 @@ try {
 
       await shot(`${page.shotName}-${viewport.name}`);
       await checkStella(`${page.route} ${viewport.name}`);
+      await checkRoomMotion(`${page.route} ${viewport.name}`);
     }
 
     const desktopViewport = VIEWPORTS.find(viewport => viewport.name === "escritorio");

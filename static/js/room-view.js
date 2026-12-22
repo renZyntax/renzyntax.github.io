@@ -1,4 +1,5 @@
-// Funciones puras para la cámara, el encuadre y los dos fondos de /cuarto/.
+// Funciones puras para la cámara, el encuadre, los dos fondos y los cuadros por segundo
+// de /cuarto/.
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -122,4 +123,10 @@ export function fitHalfSize(corners, center) {
 /** Semialto del frustum ortográfico con margen para que el cuarto entre entero. */
 export function frustumHalfHeight({ halfWidth, halfHeight }, aspect, margin = 1.06) {
   return margin * Math.max(halfHeight, halfWidth / aspect);
+}
+
+/** Cuadros por segundo desde las horas (ms) de los últimos cuadros dibujados. */
+export function frameRate(times) {
+  if (times.length < 2) return 0;
+  return Math.round(((times.length - 1) * 1000) / (times.at(-1) - times[0]));
 }
