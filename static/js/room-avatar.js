@@ -33,7 +33,7 @@ const GAZES = {
   mug: { yaw: -30, pitch: -18 },
   front: { yaw: -12, pitch: 0 },
   drinking: { yaw: -12, pitch: 12 },
-  stella: { yaw: -56, pitch: -14 },
+  stella: { yaw: -56, pitch: -8 },
 };
 const TERMINALS_CHANCE = 0.5;
 // Lo que deja de teclear para mirarla cuando se sube a la mesa.
