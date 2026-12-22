@@ -1,4 +1,4 @@
-"""Pruebas de las seis páginas: Sobre mí, Proyectos, Certificados, Habilidades, etc.
+"""Pruebas de las cinco páginas: Sobre mí, Proyectos, Certificados, Habilidades, etc.
 
 Cada página se escribe en un Markdown, content/pages/<slug>.md, y sale en
 dist/<slug>/index.html. Sin archivo no hay página ni enlace. Certificados sale solo si
@@ -35,7 +35,7 @@ from build_site import (
 )
 
 # El orden del plan: es el del menú y el de la portada.
-SLUGS = ["sobre-mi", "proyectos", "certificados", "habilidades", "eventos", "setup"]
+SLUGS = ["sobre-mi", "proyectos", "certificados", "habilidades", "eventos"]
 
 NO_TITLE = "la primera línea debe ser el título: «# Título»"
 TWO_TITLES = "lleva más de un «# Título»; las secciones van con «## »"
@@ -57,7 +57,7 @@ label = "GitHub"
 url = "https://github.com/ejemplo"
 """
 # La tecla del cuarto, que va primero en la portada.
-ROOM_LINK = ("/cuarto/", "Mi cuarto en 3D")
+ROOM_LINK = ("/cuarto/", "Mi workspace en 3D")
 PROFILE_LINKS = [
     ("https://www.linkedin.com/in/ejemplo", "LinkedIn"),
     ("https://github.com/ejemplo", "GitHub"),
@@ -166,7 +166,7 @@ SAMPLE_PAGE = Page(
     ),
 )
 
-# El sitio de prueba: cuatro de las seis páginas.
+# El sitio de prueba: cuatro de las cinco páginas.
 SITE_PAGES = {
     "sobre-mi.md": (
         "# Sobre mí\n\nHola, soy yo.\n\nOtro párrafo.\n\n"
@@ -174,13 +174,13 @@ SITE_PAGES = {
     ),
     "proyectos.md": SAMPLE_TEXT,
     "certificados.md": "# Certificados\n\n## Curso de prueba\n\nLo que vi ahí.\n",
-    "setup.md": "# Setup\n\nCon esto trabajo.\n\n## Equipo\n\n- Una laptop.\n",
+    "habilidades.md": "# Habilidades\n\nLo que uso.\n\n## Lenguajes\n\n- Python.\n",
 }
 SITE_LINKS = [
     ("/sobre-mi/", "Sobre mí"),
     ("/proyectos/", "Proyectos & más"),
     ("/certificados/", "Certificados"),
-    ("/setup/", "Setup"),
+    ("/habilidades/", "Habilidades"),
 ]
 
 # Los Markdown reales: pueden faltar, y entonces sus pruebas se saltan.
@@ -265,7 +265,7 @@ def test_page_may_start_with_a_section():
 
 def test_lead_is_only_a_paragraph():
     """Si debajo del título va una lista, no hay lead: todo es introducción."""
-    page = parse_page("setup", "# Setup\n\n- Una lista\n\nUn párrafo.\n")
+    page = parse_page("habilidades", "# Habilidades\n\n- Una lista\n\nUn párrafo.\n")
 
     assert page.lead == ""
     assert page.intro == "<ul>\n<li>Una lista</li>\n</ul>\n<p>Un párrafo.</p>\n"
@@ -276,9 +276,9 @@ def test_lead_is_only_a_paragraph():
 
 def test_link_text_can_break_after_each_slash():
     """Una dirección larga se parte después de un «/», no a mitad de palabra."""
-    text = "# Setup\n\n[example.com/a/b](https://example.com/a/b) y c/d.\n"
+    text = "# Habilidades\n\n[example.com/a/b](https://example.com/a/b) y c/d.\n"
 
-    page = parse_page("setup", text)
+    page = parse_page("habilidades", text)
 
     assert page.lead == Markup(
         '<p class="lead"><a href="https://example.com/a/b">'
@@ -308,7 +308,7 @@ def test_every_page_problem_is_listed(tmp_path):
     content_dir = make_content_dir(
         tmp_path,
         {
-            "setup.md": "# Setup\n",
+            "habilidades.md": "# Habilidades\n",
             "contacto.md": "# Contacto\n\nTexto.\n",
             "eventos.md": "Texto.\n",
             "proyectos.md": SAMPLE_TEXT,
@@ -321,7 +321,7 @@ def test_every_page_problem_is_listed(tmp_path):
         [
             f"content/pages/contacto.md: {UNKNOWN_PAGE}",
             f"content/pages/eventos.md: {NO_TITLE}",
-            f"content/pages/setup.md: {NO_CONTENT}",
+            f"content/pages/habilidades.md: {NO_CONTENT}",
         ],
     )
 
@@ -385,14 +385,18 @@ def test_certificate_text_needs_its_certificate(tmp_path):
 @pytest.mark.parametrize(
     ("file_name", "text", "problem"),
     [
-        pytest.param("setup.md", "", NO_TITLE, id="vacía"),
-        pytest.param("setup.md", "Texto.\n\n# Setup\n", NO_TITLE, id="texto-antes"),
-        pytest.param("setup.md", "## Equipo\n\nTexto.\n", NO_TITLE, id="sin-título"),
-        pytest.param("setup.md", "#\n\nTexto.\n", NO_TITLE, id="título-vacío"),
+        pytest.param("habilidades.md", "", NO_TITLE, id="vacía"),
         pytest.param(
-            "setup.md", "# A\n\nTexto.\n\n# B\n", TWO_TITLES, id="dos-títulos"
+            "habilidades.md", "Texto.\n\n# Habilidades\n", NO_TITLE, id="texto-antes"
         ),
-        pytest.param("setup.md", "# Setup\n", NO_CONTENT, id="solo-título"),
+        pytest.param(
+            "habilidades.md", "## Equipo\n\nTexto.\n", NO_TITLE, id="sin-título"
+        ),
+        pytest.param("habilidades.md", "#\n\nTexto.\n", NO_TITLE, id="título-vacío"),
+        pytest.param(
+            "habilidades.md", "# A\n\nTexto.\n\n# B\n", TWO_TITLES, id="dos-títulos"
+        ),
+        pytest.param("habilidades.md", "# Habilidades\n", NO_CONTENT, id="solo-título"),
         pytest.param("contacto.md", "# A\n\nTexto.\n", UNKNOWN_PAGE, id="desconocida"),
         pytest.param(
             "certificados.md", CERTIFICATES_PAGE, NO_CERTIFICATES, id="sin-certificados"
@@ -416,12 +420,12 @@ def test_build_stops_on_wrong_page(tmp_path, file_name, text, problem):
 
 def test_main_reports_wrong_page(tmp_path, monkeypatch, capsys):
     """main() devuelve 1 y escribe el problema, sin mostrar un traceback."""
-    content_dir = make_content_dir(tmp_path, {"setup.md": "# Setup\n"})
+    content_dir = make_content_dir(tmp_path, {"habilidades.md": "# Habilidades\n"})
     monkeypatch.setattr("build_site.CONTENT_DIR", content_dir)
     monkeypatch.setattr("build_site.OUTPUT_DIR", tmp_path / "dist")
 
     assert main() == 1
-    assert f"content/pages/setup.md: {NO_CONTENT}" in capsys.readouterr().err
+    assert f"content/pages/habilidades.md: {NO_CONTENT}" in capsys.readouterr().err
 
 
 # Las páginas generadas.
@@ -434,7 +438,7 @@ def test_only_existing_pages_are_written(site_dir):
         "sobre-mi",
         "proyectos",
         "certificados",
-        "setup",
+        "habilidades",
     }
 
 
@@ -570,7 +574,7 @@ def test_stella_sleeps_above_the_sections(site_dir, route):
         ("/sobre-mi/", []),
         ("/proyectos/", [STELLA_SCRIPT]),
         ("/certificados/", []),
-        ("/setup/", []),
+        ("/habilidades/", []),
     ],
 )
 def test_script_only_where_stella_can_leap(site_dir, route, scripts):
@@ -617,15 +621,16 @@ def test_long_date_is_in_spanish(date, text):
 def test_loose_html_is_shown_as_text(tmp_path):
     """El HTML suelto en un Markdown sale como texto, también en el título."""
     content_dir = make_content_dir(
-        tmp_path, {"setup.md": "# <b>Setup</b>\n\n<script>alert(1)</script>\n"}
+        tmp_path,
+        {"habilidades.md": "# <b>Habilidades</b>\n\n<script>alert(1)</script>\n"},
     )
 
     build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, tmp_path / "dist")
 
-    html = read_html(tmp_path / "dist", "setup")
+    html = read_html(tmp_path / "dist", "habilidades")
     assert "<b>" not in html
     assert "<script" not in html
-    assert "&lt;b&gt;Setup&lt;/b&gt;" in html
+    assert "&lt;b&gt;Habilidades&lt;/b&gt;" in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
 
 
@@ -660,12 +665,11 @@ def test_real_page_keeps_every_text_and_link(real_site_dir, path):
 
 
 def test_claude_code_is_named_once(real_site_dir):
-    """Claude Code se nombra una sola vez en todo el sitio: en Setup."""
-    has_setup = (CONTENT_DIR / "pages" / "setup.md").is_file()
+    """Claude Code se nombra una sola vez en todo el sitio: en Sobre mí."""
     counts = {
         str(path.relative_to(real_site_dir)): count
         for path in real_site_dir.rglob("*.html")
         if (count := path.read_text(encoding="utf-8").count("Claude Code"))
     }
 
-    assert counts == ({"setup/index.html": 1} if has_setup else {})
+    assert counts == {"sobre-mi/index.html": 1}

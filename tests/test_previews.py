@@ -50,19 +50,19 @@ url = "https://github.com/ejemplo"
 
 DESCRIPTIONS = """\
 inicio = "Lo que dice la portada."
-setup = "  Con qué trabajo.  "
+habilidades = "  Lo que uso.  "
 eventos = "Todavía no tiene página."
 """
 
 UNKNOWN_PAGE = (
     "no es una página del sitio (inicio, sobre-mi, proyectos, certificados, "
-    "habilidades, eventos, setup)"
+    "habilidades, eventos)"
 )
 
 # La dirección, el <title> y la descripción de cada página del sitio de prueba.
 SITE_PAGES = [
     ("/", "Nombre de prueba · Rol de prueba", "Lo que dice la portada."),
-    ("/setup/", "Setup · Nombre de prueba", "Con qué trabajo."),
+    ("/habilidades/", "Habilidades · Nombre de prueba", "Lo que uso."),
 ]
 
 
@@ -94,12 +94,12 @@ class HeadReader(HTMLParser):
 
 
 def make_content_dir(tmp_path, descriptions, profile=TEST_PROFILE):
-    """Crea content/ con el perfil, la página Setup y las descripciones dadas."""
+    """Crea content/ con el perfil, la página Habilidades y las descripciones dadas."""
     content_dir = tmp_path / "content"
     (content_dir / "pages").mkdir(parents=True)
     (content_dir / "profile.toml").write_text(profile, encoding="utf-8")
-    page_path = content_dir / "pages" / "setup.md"
-    page_path.write_text("# Setup\n\nCon esto trabajo.\n", encoding="utf-8")
+    page_path = content_dir / "pages" / "habilidades.md"
+    page_path.write_text("# Habilidades\n\nLo que uso.\n", encoding="utf-8")
     if descriptions is not None:
         path = content_dir / "descriptions.toml"
         path.write_text(descriptions, encoding="utf-8")
@@ -119,7 +119,7 @@ def read_head(output_dir, page):
 
 
 def get_file(route):
-    """Devuelve el archivo de una dirección: «/setup/» es setup/index.html."""
+    """Devuelve el archivo de una dirección: «/eventos/» es eventos/index.html."""
     return f"{route}index.html".removeprefix("/")
 
 
@@ -196,7 +196,7 @@ def test_preview_escapes_html(tmp_path):
     """Unas comillas o un «<» no cortan la etiqueta: llegan como texto."""
     name = 'Ana "Nita" <b> & Cía'
     profile = TEST_PROFILE.replace('"Nombre de prueba"', f"'{name}'")
-    text = "inicio = 'Uso \"comillas\", <b> y &.'\nsetup = 'Otra.'\n"
+    text = "inicio = 'Uso \"comillas\", <b> y &.'\nhabilidades = 'Otra.'\n"
     content_dir = make_content_dir(tmp_path, text, profile)
 
     build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, tmp_path / "dist")
@@ -224,8 +224,8 @@ def test_descriptions_are_read_for_the_given_pages(tmp_path):
     """Devuelve solo las de las páginas pedidas, sin espacios en los extremos."""
     content_dir = make_content_dir(tmp_path, DESCRIPTIONS)
 
-    assert read_descriptions(content_dir, ["inicio", "setup"]) == (
-        {"inicio": "Lo que dice la portada.", "setup": "Con qué trabajo."},
+    assert read_descriptions(content_dir, ["inicio", "habilidades"]) == (
+        {"inicio": "Lo que dice la portada.", "habilidades": "Lo que uso."},
         [],
     )
 
@@ -234,7 +234,7 @@ def test_missing_file_gives_no_descriptions(tmp_path):
     """Sin el archivo no hay descripciones ni problemas."""
     content_dir = make_content_dir(tmp_path, None)
 
-    assert read_descriptions(content_dir, ["inicio", "setup"]) == ({}, [])
+    assert read_descriptions(content_dir, ["inicio", "habilidades"]) == ({}, [])
 
 
 def test_every_description_problem_is_listed(tmp_path):
@@ -246,7 +246,7 @@ def test_every_description_problem_is_listed(tmp_path):
     content_dir = make_content_dir(tmp_path, text)
 
     descriptions, problems = read_descriptions(
-        content_dir, ["inicio", "sobre-mi", "eventos", "setup"]
+        content_dir, ["inicio", "sobre-mi", "eventos", "habilidades"]
     )
 
     path = "content/descriptions.toml"
@@ -256,7 +256,7 @@ def test_every_description_problem_is_listed(tmp_path):
         f"{path}: «otra» {UNKNOWN_PAGE}",
         f"{path}: falta la descripción de «sobre-mi»",
         f"{path}: la descripción de «eventos» debe ser texto entre comillas",
-        f"{path}: falta la descripción de «setup»",
+        f"{path}: falta la descripción de «habilidades»",
     ]
 
 
@@ -264,7 +264,7 @@ def test_broken_file_is_reported(tmp_path):
     """Un archivo que no es TOML da un solo problema, con lo que dijo el lector."""
     content_dir = make_content_dir(tmp_path, 'inicio = "sin cerrar\n')
 
-    descriptions, problems = read_descriptions(content_dir, ["inicio", "setup"])
+    descriptions, problems = read_descriptions(content_dir, ["inicio", "habilidades"])
 
     assert descriptions == {}
     [problem] = problems
@@ -283,7 +283,7 @@ def test_build_stops_on_wrong_descriptions(tmp_path):
 
     assert str(error.value) == (
         "El sitio no se generó: hay descripciones que faltan o están mal escritas.\n"
-        "content/descriptions.toml: falta la descripción de «setup»"
+        "content/descriptions.toml: falta la descripción de «habilidades»"
     )
     assert (output_dir / "index.html").read_text(encoding="utf-8") == "lo de antes"
 
@@ -295,7 +295,7 @@ def test_main_reports_wrong_descriptions(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("build_site.OUTPUT_DIR", tmp_path / "dist")
 
     assert main() == 1
-    assert "falta la descripción de «setup»" in capsys.readouterr().err
+    assert "falta la descripción de «habilidades»" in capsys.readouterr().err
 
 
 # El contenido real.

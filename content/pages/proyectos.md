@@ -34,7 +34,7 @@ Laravel · MariaDB · cPanel
 
 Publicado · [github.com/renZyntax/renzyntax.github.io](https://github.com/renZyntax/renzyntax.github.io)
 
-Es mi portafolio, que definí y dirigí. Un script en Python genera estas páginas, y GitHub Actions las publica solo si pasan las pruebas y la revisión de estilo del código. Lo que sigue es la portada en 3D: un cuarto de trabajo hecho de cubitos, con mi avatar y mi gata Stella, donde cada objeto abre una de estas páginas.
+Es mi portafolio, que definí y dirigí. Un script en Python genera estas páginas, y GitHub Actions las publica solo si pasan las pruebas y la revisión de estilo del código. Lo que sigue es la portada en 3D: mi workspace hecho de cubitos, con mi avatar y mi gata Stella, donde cada objeto abre una de estas páginas.
 
 Python · Jinja2 · numpy · pytest · GitHub Actions
 
@@ -44,6 +44,6 @@ Público y en uso · [github.com/renZyntax/kitty-estilo-hyprland](https://github
 
 Es la configuración de mi terminal en Mac, que se maneja como Hyprland, el gestor de ventanas que instalé en mi PC con Fedora. Llevé su layout dwindle a kitty con un script en Python: el panel nuevo se abre a la derecha si el activo es más ancho que alto, y abajo si es más alto. También sumé una barra con el programa y la carpeta de cada panel, porque suelo tener varias sesiones abiertas a la vez y así no las confundo.
 
-El repositorio trae además zsh, Neovim y yazi ya configurados, y un instalador que enlaza cada archivo donde lo busca su programa. Uso esta configuración a diario en mi Mac, y GitHub Actions corre las pruebas del script con cada cambio.
+El repositorio trae además el tema Night Owl, zsh con Oh My Zsh y Powerlevel10k, Neovim con LazyVim, yazi para moverme entre archivos y un instalador que enlaza cada archivo donde lo busca su programa. Uso esta configuración a diario en mi Mac, y GitHub Actions corre las pruebas del script con cada cambio.
 
 Python · kitty · zsh · pytest · GitHub Actions

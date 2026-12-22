@@ -16,9 +16,9 @@ Stella. Por eso pide cuatro cosas:
 - Que sumar un dato sea editar un archivo de texto y hacer push.
 - Que no se publique nada que no pase sus revisiones.
 
-Hoy el sitio tiene la portada simple, seis páginas (Sobre mí, Proyectos, Certificados,
-Habilidades, Eventos y Setup), la 404 y el cuarto en `/cuarto/`, al que lleva una
-tecla de la portada. Todavía está quieto.
+Hoy el sitio tiene la portada simple, cinco páginas (Sobre mí, Proyectos, Certificados,
+Habilidades y Eventos), la 404 y el cuarto en `/cuarto/`, al que lleva la tecla «Mi
+workspace en 3D» de la portada. Todavía está quieto.
 
 ## Vista general
 
@@ -115,7 +115,7 @@ que se llama igual.
 Cada página se escribe en `content/pages/`, en un Markdown con un `#` para el título, un
 párrafo de entrada y un `##` por sección. Con cada una, `build_site.py` hace esto:
 
-1. `read_pages` recorre los archivos y avisa si alguno no es una de las seis páginas. El
+1. `read_pages` recorre los archivos y avisa si alguno no es una de las cinco páginas. El
    orden del menú está en `PAGE_SLUGS`.
 2. `parse_page` lee el Markdown con markdown-it-py, que lo convierte en una lista de
    *tokens* («abre un título», «texto», «cierra el título»). Con esa lista separa el

@@ -176,7 +176,7 @@ async function initRoom() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
-    statusElement.textContent = "Tu navegador no puede mostrar el cuarto en 3D.";
+    statusElement.textContent = "Tu navegador no puede mostrar mi workspace en 3D.";
     document.body.dataset.error = "webgl";
     return;
   }
@@ -210,7 +210,7 @@ async function initRoom() {
     avatarModel = avatarGltf.scene;
   } catch (error) {
     statusElement.textContent =
-      "No se pudo cargar el cuarto. Vuelve a intentarlo en un momento.";
+      "No se pudo cargar mi workspace. Vuelve a intentarlo en un momento.";
     document.body.dataset.error = error?.message || String(error);
     return;
   }

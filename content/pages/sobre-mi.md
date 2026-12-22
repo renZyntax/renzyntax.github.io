@@ -6,7 +6,7 @@ Empecé en soporte técnico, con las computadoras y el WordPress de una empresa.
 
 En la granja de gallinas ponedoras de mi familia, en Ayacucho, construyo FincaCore, una aplicación de escritorio en Python para llevar la operación, y una API de pedidos con Django REST. Las dos siguen en desarrollo y todavía no se usan en la granja.
 
-Trabajo en la terminal, en macOS y en Linux, y con Git por ramas: defino cada cambio, lo reviso y solo lo fusiono si pasa las pruebas automatizadas.
+Trabajo en la terminal, en macOS y en Linux, con Git por ramas y con Claude Code: defino cada cambio, lo reviso y solo lo fusiono si pasa las pruebas automatizadas. Así hice también este sitio.
 
 ## Experiencia
 

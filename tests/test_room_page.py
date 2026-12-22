@@ -55,11 +55,11 @@ THREE_FILES = (
 ROOM_PIECES = {"lamp_bulb", "monitor_screen", "window_glass", "stella"}
 
 CANVAS_LABEL = (
-    "Mi cuarto en cubitos: estoy de espaldas, programando en mi Mac, y mi gata "
+    "Mi workspace en cubitos: estoy de espaldas, programando en mi Mac, y mi gata "
     "Stella está sentada en el piso."
 )
-LOADING_TEXT = "Cargando el cuarto…"
-NO_SCRIPT_TEXT = "Para ver el cuarto en 3D, activa JavaScript."
+LOADING_TEXT = "Cargando mi workspace…"
+NO_SCRIPT_TEXT = "Para ver mi workspace en 3D, activa JavaScript."
 
 # Cada href o src de la página.
 HTML_URL = re.compile(r'(?:href|src)="([^"]*)"')
@@ -146,7 +146,7 @@ def test_room_page_says_whose_room(room_html):
     name = load_profile(CONTENT_DIR)["name"]
 
     assert '<html lang="es">' in room_html
-    assert f"<title>Mi cuarto · {name}</title>" in room_html
+    assert f"<title>Mi workspace · {name}</title>" in room_html
     assert re.findall(r"<h1[^>]*>(.*?)</h1>", room_html, re.DOTALL) == [name]
 
 
@@ -160,7 +160,7 @@ def test_home_page_leads_to_the_room(site_dir):
     home_html = (site_dir / "index.html").read_text(encoding="utf-8")
 
     keys = re.findall(r'<a [^>]*href="(/cuarto[^"]*)"[^>]*>(.*?)</a>', home_html)
-    assert keys == [("/cuarto/", "Mi cuarto en 3D")]
+    assert keys == [("/cuarto/", "Mi workspace en 3D")]
 
 
 def test_room_page_links_only_home(room_html):

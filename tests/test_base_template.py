@@ -46,7 +46,7 @@ def test_page_extends_base(page):
 
 
 def test_about_page_extends_page():
-    """Sobre mí hereda de page.html, la plantilla de las seis páginas."""
+    """Sobre mí hereda de page.html, la plantilla de las cinco páginas."""
     first_line = read_template(ABOUT_PAGE).splitlines()[0]
 
     assert first_line == '{% extends "page.html" %}'

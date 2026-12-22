@@ -24,9 +24,9 @@
             {%- if profile.summary is defined %}
             <p class="lead">{{ profile.summary }}</p>
             {%- endif %}
-            <!-- Primero, el cuarto; después, los enlaces del perfil. -->
+            <!-- El cuarto en 3D va solo en su fila; después, los enlaces del perfil. -->
+            <p class="keys"><a class="key main" href="/cuarto/">Mi workspace en 3D</a></p>
             <ul class="keys">
-              <li><a class="key main" href="/cuarto/">Mi cuarto en 3D</a></li>
               {%- for link in profile.links %}
               <li><a class="key" href="{{ link.url }}">{{ link.label }}</a></li>
               {%- endfor %}

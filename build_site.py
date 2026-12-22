@@ -61,7 +61,6 @@ PAGE_SLUGS = (
     "certificados",
     "habilidades",
     "eventos",
-    "setup",
 )
 MONTH_NAMES = (
     "enero",
