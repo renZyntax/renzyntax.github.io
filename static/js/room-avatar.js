@@ -1,6 +1,7 @@
 // Funciones puras para lo que hace mi avatar en /cuarto/ y cuándo: teclea por ratos, que
-// marcan cuándo se escribe en la pantalla, mira sus paneles y toma café. Dan números
-// sueltos: room-arm.js los convierte en el lugar de cada parte del cuerpo.
+// marcan cuándo se escribe en la pantalla, mira sus paneles, toma café y voltea a ver a
+// Stella cuando se sube a la mesa. Dan números sueltos: room-arm.js los convierte en el
+// lugar de cada parte del cuerpo.
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.
 
 const TYPING_SECONDS = { min: 2.5, max: 6.5 };
@@ -32,8 +33,11 @@ const GAZES = {
   mug: { yaw: -30, pitch: -18 },
   front: { yaw: -12, pitch: 0 },
   drinking: { yaw: -12, pitch: 12 },
+  stella: { yaw: -56, pitch: -14 },
 };
 const TERMINALS_CHANCE = 0.5;
+// Lo que deja de teclear para mirarla cuando se sube a la mesa.
+const WATCH_SECONDS = { min: 2.5, max: 4 };
 // Qué tan rápido voltea: en medio segundo ya casi llegó.
 const HEAD_STIFFNESS = 9;
 
@@ -100,6 +104,7 @@ export function startAvatar(random) {
     secondsToSip: pickNumber(FIRST_SIP_SECONDS, random),
     sipSeconds: null,
     gaze: "editor",
+    hasSeenStella: false,
     head: { yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0 },
   };
 }
@@ -128,8 +133,12 @@ export function turnHead(head, goal, seconds) {
   return { yaw, pitch, yawSpeed, pitchSpeed };
 }
 
-/** El sorbo y el teclado después de esos segundos: mientras toma, no teclea. */
-function advanceTurns({ rhythm, secondsToSip, sipSeconds, gaze }, seconds, random) {
+/**
+ * El sorbo y el teclado después de esos segundos: mientras toma, no teclea. Si Stella
+ * viene a la mesa o ya está encima, no agarra la taza, porque el brazo la tocaría.
+ */
+function advanceTurns(avatar, seconds, random, visit) {
+  const { rhythm, secondsToSip, sipSeconds, gaze, hasSeenStella } = avatar;
   if (sipSeconds !== null) {
     const elapsed = sipSeconds + seconds;
     if (elapsed < SIP_SECONDS) {
@@ -143,12 +152,17 @@ function advanceTurns({ rhythm, secondsToSip, sipSeconds, gaze }, seconds, rando
     };
   }
 
+  const left = Math.max(secondsToSip - seconds, 0);
+  if (visit === "up" && !hasSeenStella) {
+    const watch = { isTyping: false, secondsLeft: pickNumber(WATCH_SECONDS, random) };
+    return { rhythm: watch, secondsToSip: left, sipSeconds, gaze: "stella" };
+  }
+
   const next = advanceRhythm(rhythm, seconds, random);
-  const left = secondsToSip - seconds;
   if (next.isTyping) {
     return { rhythm: next, secondsToSip: left, sipSeconds, gaze: "editor" };
   }
-  if (left <= 0) {
+  if (left === 0 && visit === "away") {
     return { rhythm: next, secondsToSip: 0, sipSeconds: 0, gaze: "mug" };
   }
   const isNewPause = rhythm.isTyping;
@@ -161,12 +175,16 @@ function advanceTurns({ rhythm, secondsToSip, sipSeconds, gaze }, seconds, rando
   };
 }
 
-/** Lo que hace después de esos segundos. */
-export function advanceAvatar(avatar, seconds, random) {
-  const turns = advanceTurns(avatar, seconds, random);
+/**
+ * Lo que hace después de esos segundos. `visit` dice dónde está Stella: lejos ("away"),
+ * viniendo a la mesa ("coming") o encima ("up").
+ */
+export function advanceAvatar(avatar, seconds, random, visit = "away") {
+  const turns = advanceTurns(avatar, seconds, random, visit);
   const change = seconds / SETTLE_SECONDS;
   return {
     ...turns,
+    hasSeenStella: visit === "up" && (avatar.hasSeenStella || turns.gaze === "stella"),
     effort: isTyping(turns)
       ? Math.min(avatar.effort + change, 1)
       : Math.max(avatar.effort - change, 0),
