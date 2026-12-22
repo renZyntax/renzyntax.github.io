@@ -1,4 +1,4 @@
-// Herramientas que comparten las pruebas de /cuarto/: un azar que se repite y los modelos
+// Herramientas que comparten las pruebas de /workspace/: un azar que se repite y los modelos
 // de static/models/, leídos sin navegador. Su nombre no termina en .test.mjs, así que
 // `node --test "tests/*.test.mjs"` no lo corre como una prueba.
 

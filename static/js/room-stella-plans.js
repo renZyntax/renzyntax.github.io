@@ -1,4 +1,4 @@
-// Funciones puras para cada cosa que hace Stella en /cuarto/: pasear, dar vueltas, sentarse,
+// Funciones puras para cada cosa que hace Stella en /workspace/: pasear, dar vueltas, sentarse,
 // lamerse, estirarse, parpadear lento, sacar la lengua, amasar, subir a la mesa y dormir en
 // su cama. Cada una recibe la pose en que está y da la lista de lo que sigue: funciones que,
 // cuando les toca, sacan su paso de la última pose real (room-stella-moves.js y

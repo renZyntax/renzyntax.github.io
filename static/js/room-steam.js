@@ -1,4 +1,4 @@
-// Función pura para el vapor del café de /cuarto/: cubitos que nacen en la taza, suben
+// Función pura para el vapor del café de /workspace/: cubitos que nacen en la taza, suben
 // meciéndose y se achican hasta desaparecer. Las medidas van en metros.
 // Sin dependencias ni acceso al DOM para poder probarla directo con Node.
 

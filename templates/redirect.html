@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block meta %}
+  <meta name="color-scheme" content="light">
+  <!-- Los buscadores no la guardan: solo lleva a la dirección nueva. -->
+  <meta name="robots" content="noindex">
+{%- endblock %}
+
+{% block title %}Esta página cambió de dirección · {{ profile.name }}{% endblock %}
+
+{% block before_styles %}
+  <!-- El script guarda lo que va después del «?», como ?medir; sin JavaScript salta el <meta>. -->
+  <script>location.replace({{ target | tojson }} + location.search);</script>
+  <noscript><meta http-equiv="refresh" content="0; url={{ target }}"></noscript>
+{%- endblock %}
+
+{% block body %}
+  <main class="band">
+    <div class="in narrow">
+      <article class="win" aria-labelledby="title">
+        <div class="bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="hero">
+          <div>
+            <h1 class="name" id="title">Esta página cambió de dirección</h1>
+            <p class="keys"><a class="key main" href="{{ target }}">Ir a la página</a></p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+{%- endblock %}

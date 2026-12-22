@@ -1,4 +1,4 @@
-// Funciones puras para el monitor de /cuarto/: sus tres paneles, el código que se va
+// Funciones puras para el monitor de /workspace/: sus tres paneles, el código que se va
 // escribiendo en el primero y su cursor. Las medidas son px de la textura.
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.
 

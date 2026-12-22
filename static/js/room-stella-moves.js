@@ -1,4 +1,4 @@
-// Funciones puras para lo que Stella hace en /cuarto/ sin caminar: pasar de una pose a
+// Funciones puras para lo que Stella hace en /workspace/ sin caminar: pasar de una pose a
 // otra, esperar, dormir, saltar, lamerse, amasar, parpadear y sacar la lengua. Cada una sale
 // de la pose en que está y da un paso, { seconds, poseAt(t) }, que empieza justo en esa pose:
 // así nada salta, aunque el paso anterior haya terminado un poco torcido.

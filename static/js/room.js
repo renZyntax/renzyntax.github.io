@@ -1,4 +1,4 @@
-// Escena 3D de /cuarto/: carga cuarto.glb, avatar.glb y stella.glb, enciende la lámpara
+// Escena 3D de /workspace/: carga cuarto.glb, avatar.glb y stella.glb, enciende la lámpara
 // y el monitor de noche, cambia de tema, gira suavemente la cámara con el cursor y mueve
 // lo que se mueve: mi avatar, el código de la pantalla, la taza, el vapor del café y
 // Stella con su sombra. Con prefers-reduced-motion: reduce, todo se queda quieto.

@@ -1,5 +1,5 @@
 // Funciones puras para la cámara, el encuadre, los dos fondos y los cuadros por segundo
-// de /cuarto/.
+// de /workspace/.
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.
 
 const DEG_TO_RAD = Math.PI / 180;

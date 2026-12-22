@@ -57,7 +57,7 @@ label = "GitHub"
 url = "https://github.com/ejemplo"
 """
 # La tecla del cuarto, que va primero en la portada.
-ROOM_LINK = ("/cuarto/", "Mi workspace en 3D")
+ROOM_LINK = ("/workspace/", "Mi workspace en 3D")
 PROFILE_LINKS = [
     ("https://www.linkedin.com/in/ejemplo", "LinkedIn"),
     ("https://github.com/ejemplo", "GitHub"),
@@ -432,8 +432,9 @@ def test_main_reports_wrong_page(tmp_path, monkeypatch, capsys):
 
 
 def test_only_existing_pages_are_written(site_dir):
-    """Se escribe una carpeta por página que existe, además de /cuarto/."""
+    """Se escribe una carpeta por página que existe, además de las del cuarto."""
     assert get_page_slugs(site_dir) == {
+        "workspace",
         "cuarto",
         "sobre-mi",
         "proyectos",
@@ -491,7 +492,7 @@ def test_site_without_pages_has_no_menu(tmp_path):
 
     build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
-    assert get_page_slugs(output_dir) == {"cuarto"}
+    assert get_page_slugs(output_dir) == {"workspace", "cuarto"}
     assert "<nav" not in (output_dir / "index.html").read_text(encoding="utf-8")
 
 
@@ -503,7 +504,7 @@ def test_one_certificate_brings_its_page(tmp_path):
     build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, output_dir)
 
     home = get_main((output_dir / "index.html").read_text(encoding="utf-8"))
-    assert get_page_slugs(output_dir) == {"cuarto", "certificados"}
+    assert get_page_slugs(output_dir) == {"workspace", "cuarto", "certificados"}
     assert get_links(home)[-1] == ("/certificados/", "Certificados")
 
 

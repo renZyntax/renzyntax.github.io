@@ -1,4 +1,4 @@
-// Las poses clave de Stella en /cuarto/: números sueltos que room-stella-body.js convierte
+// Las poses clave de Stella en /workspace/: números sueltos que room-stella-body.js convierte
 // en el lugar de cada pieza. Van en centímetros de ella, que mira a +Z con el piso en
 // y = 0. De las patas se da el tobillo (a 1.2 de la planta) y, en las de atrás, cuánto
 // levanta el talón (`heel`). La cola va por tramos: [yaw, pitch] de cada uno.

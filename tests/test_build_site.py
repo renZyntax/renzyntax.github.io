@@ -72,7 +72,7 @@ def test_room_is_the_main_key(tmp_path):
 
     html = (output_dir / "index.html").read_text(encoding="utf-8")
     assert html.count('class="key main"') == 1
-    assert 'class="key main" href="/cuarto/"' in html
+    assert 'class="key main" href="/workspace/"' in html
     assert 'class="key" href="https://github.com/ejemplo"' in html
     assert 'class="key" href="https://www.linkedin.com/in/ejemplo"' in html
 

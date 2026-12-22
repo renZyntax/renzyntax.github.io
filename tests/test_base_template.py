@@ -10,7 +10,7 @@ import pytest
 
 from build_site import TEMPLATES_DIR
 
-PAGES = ["index.html", "404.html", "cuarto.html", "page.html"]
+PAGES = ["index.html", "404.html", "workspace.html", "redirect.html", "page.html"]
 # Hereda de page.html, que ya hereda de base.html: solo cambia el encabezado.
 ABOUT_PAGE = "sobre-mi.html"
 

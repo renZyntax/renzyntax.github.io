@@ -1,11 +1,11 @@
-"""Pruebas de la página /cuarto/, que muestra el cuarto en 3D con Three.js.
+"""Pruebas de la página /workspace/, que muestra el cuarto en 3D con Three.js.
 
 Comprueban lo que pide la especificación del 2026-12-17: build_site.py escribe
-dist/cuarto/index.html con el mismo perfil que la portada; la portada lleva a ella con
-una sola tecla, pero no entra en los buscadores; pide Three.js con un mapa de
-importación que apunta a archivos publicados y, desde el 2026-12-21, cada módulo y cada
-modelo con la huella de su contenido en la dirección, para que el navegador no junte uno
-viejo de su caché con los nuevos; el botón del fondo empieza oculto, el
+dist/workspace/index.html con el mismo perfil que la portada; la portada lleva a
+ella con una sola tecla, pero no entra en los buscadores; pide Three.js con un mapa
+de importación que apunta a archivos publicados y, desde el 2026-12-21, cada módulo
+y cada modelo con la huella de su contenido en la dirección, para que el navegador
+no junte uno viejo de su caché con los nuevos; el botón del fondo empieza oculto, el
 lienzo lleva su descripción y el estado de carga se anuncia; sin JavaScript, la página
 lo dice; los modelos traen las piezas que la página ilumina, y la luz de la lámpara
 apunta al mismo punto que en scene/room.py.
@@ -36,7 +36,7 @@ from build_site import (
 )
 from scene.room import LAMP_TARGET
 
-ROOM_PAGE = Path("cuarto") / "index.html"
+ROOM_PAGE = Path("workspace") / "index.html"
 
 # Three.js 0.187.0, copiado de npm a static/vendor/three/ y minificado con esbuild,
 # archivo por archivo y con los mismos nombres.
@@ -174,12 +174,12 @@ def site_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def room_html(site_dir: Path) -> str:
-    """El HTML de /cuarto/ en el sitio generado."""
+    """El HTML de /workspace/ en el sitio generado."""
     return (site_dir / ROOM_PAGE).read_text(encoding="utf-8")
 
 
 def test_build_writes_room_page(site_dir):
-    """El build deja /cuarto/ junto a la portada y la 404."""
+    """El build deja /workspace/ junto a la portada y la 404."""
     assert (site_dir / ROOM_PAGE).is_file()
     assert (site_dir / "index.html").is_file()
     assert (site_dir / "404.html").is_file()
@@ -203,8 +203,8 @@ def test_home_page_leads_to_the_room(site_dir):
     """La portada lleva al cuarto con una sola tecla, que dice qué se abre."""
     home_html = (site_dir / "index.html").read_text(encoding="utf-8")
 
-    keys = re.findall(r'<a [^>]*href="(/cuarto[^"]*)"[^>]*>(.*?)</a>', home_html)
-    assert keys == [("/cuarto/", "Mi workspace en 3D")]
+    keys = re.findall(r'<a [^>]*href="(/workspace[^"]*)"[^>]*>(.*?)</a>', home_html)
+    assert keys == [("/workspace/", "Mi workspace en 3D")]
 
 
 def test_room_page_links_only_home(room_html):
@@ -362,7 +362,7 @@ def test_lamp_light_aims_where_the_scene_says():
 
 
 def test_room_page_escapes_html(tmp_path):
-    """Un «<» en el nombre se muestra como texto también en /cuarto/."""
+    """Un «<» en el nombre se muestra como texto también en /workspace/."""
     content_dir = tmp_path / "content"
     content_dir.mkdir()
     (content_dir / "profile.toml").write_text(TEST_PROFILE, encoding="utf-8")

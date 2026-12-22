@@ -1,4 +1,4 @@
-// Funciones puras para lo que hace mi avatar en /cuarto/ y cuándo: teclea por ratos, que
+// Funciones puras para lo que hace mi avatar en /workspace/ y cuándo: teclea por ratos, que
 // marcan cuándo se escribe en la pantalla, mira sus paneles, toma café y voltea a ver a
 // Stella cuando se sube a la mesa. Dan números sueltos: room-arm.js los convierte en el
 // lugar de cada parte del cuerpo.

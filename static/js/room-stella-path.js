@@ -1,4 +1,4 @@
-// Funciones puras para los paseos de Stella en /cuarto/: dónde están los muebles, por
+// Funciones puras para los paseos de Stella en /workspace/: dónde están los muebles, por
 // dónde los rodea y qué rastro deja al caminar. Todo va en centímetros del cuarto, visto
 // desde arriba: un punto es [x, z] y un yaw de 0 grados mira hacia +Z.
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.

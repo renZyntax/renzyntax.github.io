@@ -17,7 +17,7 @@ Stella. Por eso pide cuatro cosas:
 - Que no se publique nada que no pase sus revisiones.
 
 Hoy el sitio tiene la portada simple, cinco páginas (Sobre mí, Proyectos, Certificados,
-Habilidades y Eventos), la 404 y el cuarto en `/cuarto/`, al que lleva la tecla «Mi
+Habilidades y Eventos), la 404 y el cuarto en `/workspace/`, al que lleva la tecla «Mi
 workspace en 3D» de la portada. Ahí mi avatar teclea, mira la pantalla, que se va
 escribiendo, y cada cierto tiempo toma café. Stella decide sola qué hacer: pasea, se
 sienta, se lame, amasa, sube a la mesa o duerme en su cama.
@@ -48,13 +48,13 @@ juntan en `static/`.
 3. En el navegador
 
    Las páginas    HTML y CSS ──► stella.js mueve a Stella, si hay varias secciones
-   /cuarto/       HTML ──► room.js ──► Three.js ──► carga los .glb y dibuja con WebGL 2
+   /workspace/    HTML ──► room.js ──► Three.js ──► carga los .glb y dibuja con WebGL 2
 ```
 
-Las páginas se leen completas sin JavaScript. Encima se suman el 3D, solo en `/cuarto/`,
-y Stella, que salta de línea en línea en las páginas con dos secciones o más. Esto se
-llama *mejora progresiva* (progressive enhancement): si algo de eso falla, lo demás
-sigue en pie.
+Las páginas se leen completas sin JavaScript. Encima se suman el 3D, solo en
+`/workspace/`, y Stella, que salta de línea en línea en las páginas con dos secciones o
+más. Esto se llama *mejora progresiva* (progressive enhancement): si algo de eso falla,
+lo demás sigue en pie.
 
 ## Mapa del código
 
@@ -62,12 +62,12 @@ sigue en pie.
 |---|---|
 | `build_site.py` | Revisa `content/` y `templates/`, lee los certificados y las páginas como dataclasses, arma el HTML con Jinja2 y escribe `dist/` |
 | `content/` | Los datos y los textos: `profile.toml` (nombre, rol, ciudad, la frase de la portada y enlaces), `certificates/`, con un TOML por certificado, `pages/`, con un Markdown por página, y `descriptions.toml`, con lo que dice cada página en Google y al pegar su enlace |
-| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404, `/cuarto/`, la tarjeta (`card.html`) y `page.html`, que heredan de ella; `sobre-mi.html`, que hereda de `page.html`, y `partials/`, con los dibujos, que se suman con `{% include %}` |
+| `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404, `/workspace/`, la tarjeta (`card.html`), `page.html` y `redirect.html`, que lleva de una dirección vieja a la nueva: todas heredan de ella; `sobre-mi.html`, que hereda de `page.html`, y `partials/`, con los dibujos, que se suman con `{% include %}` |
 | `static/` | Lo que se copia tal cual: estilos, letras, ícono, la tarjeta, las imágenes de las páginas (`img/`), JavaScript, modelos y Three.js |
 | `build_card.py` | Arma la tarjeta: abre `card.html` en un navegador sin ventana y guarda la captura en `static/tarjeta.png` |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
-| `static/js/room.js` | La escena de `/cuarto/`: carga los modelos, enciende las luces y mueve la cámara y lo que se anima |
+| `static/js/room.js` | La escena de `/workspace/`: carga los modelos, enciende las luces y mueve la cámara y lo que se anima |
 | `static/js/room-view.js` | Cálculos puros de la cámara, el encuadre, los dos fondos y los cuadros por segundo |
 | `static/js/room-monitor.js` | Cálculos puros de la pantalla: sus paneles, lo que se va escribiendo y el cursor |
 | `static/js/room-avatar.js` | Cálculos puros de lo que hace mi avatar y cuándo: teclear, mirar la pantalla y tomar café |
@@ -157,8 +157,9 @@ misma descripción en sus resultados.
    Sin el archivo, el sitio sale sin descripciones.
 2. `build_site.py` le pasa a la portada y a cada página una `Preview`, otra dataclass
    congelada, con su dirección completa, la imagen y la descripción. `base.html`
-   escribe las etiquetas (casi todas de *Open Graph*) solo si la recibe: la 404 y
-   `/cuarto/` no las llevan, porque los buscadores no las guardan.
+   escribe las etiquetas (casi todas de *Open Graph*) solo si la recibe: la 404,
+   `/workspace/` y las direcciones viejas no las llevan, porque los buscadores no las
+   guardan.
 3. `build_card.py` arma `card.html` con el nombre, el rol y la ciudad de
    `profile.toml`, la sirve en la misma máquina, la abre en Edge o Chrome sin ventana y
    guarda la captura.
@@ -193,7 +194,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
    (22 nodos), `avatar.glb` (8) y `stella.glb` (25). En los dos últimos, cada parte que
    se mueve trae su origen en su articulación. Los tres últimos se copian a
    `static/models/` y se guardan en git.
-8. En `/cuarto/`, `room.js` carga los tres modelos con el `GLTFLoader` de Three.js,
+8. En `/workspace/`, `room.js` carga los tres modelos con el `GLTFLoader` de Three.js,
    busca por nombre el foco de la lámpara, la pantalla y el vidrio de la ventana, y
    les da luz según el fondo: noche o claro.
 
@@ -201,7 +202,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 
 | Decisión | Alternativa | Por qué |
 |---|---|---|
-| Un generador propio en Python, con Jinja2 y markdown-it-py | Astro, o React con Waku | Astro ahorra JavaScript en las páginas, y estas mandan solo el salto de Stella, unos 3 KB comprimidos. El peso de `/cuarto/` está en Three.js y los modelos, que Astro no cambia. Waku no tenía versión final (1.0.0-rc.7 en diciembre de 2026). Así el repo queda en Python, mi stack, con un build corto que se explica entero |
+| Un generador propio en Python, con Jinja2 y markdown-it-py | Astro, o React con Waku | Astro ahorra JavaScript en las páginas, y estas mandan solo el salto de Stella, unos 3 KB comprimidos. El peso de `/workspace/` está en Three.js y los modelos, que Astro no cambia. Waku no tenía versión final (1.0.0-rc.7 en diciembre de 2026). Así el repo queda en Python, mi stack, con un build corto que se explica entero |
 | Datos en TOML y textos en Markdown | Una base de datos | Son pocas fichas que cambian poco, y Python lee TOML sin instalar nada |
 | Una plantilla base, de la que heredan las páginas | Copiar el `<head>` en cada página, o armarla con partes y `{% include %}` | Lo común se cambia en un solo lugar; con partes, el esqueleto del HTML se seguiría repitiendo |
 | El contenido como dataclasses que se validan al leer | Revisar cada dato a mano, o Pydantic | Los mensajes salen de los campos, un contenido nuevo solo declara su dataclass y no se suma una dependencia |
@@ -213,7 +214,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Colores de 16 bits | 8 bits | Con 8 bits, los tonos oscuros de Stella salen en escalones |
 | WebGL 2 | WebGPU | WebGPU parpadeaba en iPhone ([bug 301627 de WebKit](https://bugs.webkit.org/show_bug.cgi?id=301627)), y WebGL 2 corre en más equipos |
 | Three.js minificado archivo por archivo, guardado en `static/vendor/` y pedido con un mapa de importación | Un empaquetador, como esbuild o Vite | Con un empaquetador, cada cambio en `room.js` pediría armarlo otra vez; así, el JavaScript del sitio solo se copia. Minificado, Three.js bajó de 462 a 219 KB comprimidos |
-| Cada módulo y cada modelo de `/cuarto/` se pide con la huella de su contenido (`/models/avatar.glb?v=…`), que `build_site.py` escribe en el mapa de importación | Direcciones fijas, o una sola versión para todo | Con direcciones fijas, el navegador puede juntar un modelo viejo de su caché con el código nuevo: pasó, y el cuarto se quedaba en «Cargando mi workspace…». Con una huella por archivo, solo se vuelve a bajar lo que cambió |
+| Cada módulo y cada modelo de `/workspace/` se pide con la huella de su contenido (`/models/avatar.glb?v=…`), que `build_site.py` escribe en el mapa de importación | Direcciones fijas, o una sola versión para todo | Con direcciones fijas, el navegador puede juntar un modelo viejo de su caché con el código nuevo: pasó, y el cuarto se quedaba en «Cargando mi workspace…». Con una huella por archivo, solo se vuelve a bajar lo que cambió |
 | Modelos armados en local y guardados en git | Armarlos en GitHub Actions | Se publica el mismo archivo que se revisó en capturas, y GitHub Actions no arma modelos |
 | La tarjeta como captura de una plantilla, armada en local y guardada en git | Dibujarla con Pillow, hacerla a mano en un editor o armarla en GitHub Actions | Sale con los estilos, las letras y el dibujo del sitio, sin sumar una dependencia, y se publica la misma imagen que se revisó |
 | El avatar y Stella, cada uno en su archivo | Dentro de `cuarto.glb` | Los dos se mueven; así, cambiar uno no toca el cuarto ni al otro |
@@ -221,7 +222,7 @@ Cada módulo de `scene/` hace un paso y le pasa el resultado al siguiente:
 | Stella con dos cuerpos que comparten la cabeza: la figura entera cuando está sentada y huesos rígidos para todo lo demás | Un solo esqueleto | Sentada se ve idéntica a la figura que ya la retrataba bien, y los huesos le dejan caminar, saltar y enroscarse |
 | Los logos como imagen plana sobre el cubo | Dibujarlos con cubitos | El dibujo queda nítido y sin cambiarle la forma, como piden las marcas. PostgreSQL y GitHub llevan su nombre escrito, porque sus condiciones de marca no cubren este uso |
 | El salto de Stella con las animaciones del navegador (Web Animations API) | Una librería como GSAP, o CSS atado al scroll con `animation-timeline` | Son dos archivos chicos y sin dependencias. Atado al scroll, el salto se quedaría a medio camino al detenerse; así, una vez que salta, llega a su línea |
-| El cuarto en su propia página, `/cuarto/`, con una tecla en la portada, hasta que se mueva y sus objetos abran las páginas | Cambiar la portada desde el inicio | La portada simple, liviana y sin JavaScript, sigue funcionando todo ese tiempo. `/cuarto/` va con `noindex`, porque después esa dirección llevará a la portada |
+| El cuarto en su propia página, `/workspace/`, con una tecla en la portada, hasta que se mueva y sus objetos abran las páginas | Cambiar la portada desde el inicio | La portada simple, liviana y sin JavaScript, sigue funcionando todo ese tiempo. `/workspace/` va con `noindex`, porque después esa dirección llevará a la portada. Se llamaba `/cuarto/`, y quien guardó ese enlace llega igual |
 
 ## Lo que siempre se cumple
 
@@ -246,7 +247,9 @@ Cada regla tiene una revisión que falla si se rompe:
 - La portada, Sobre mí y la 404 llevan a mi correo, y el sitio no ofrece ningún PDF
   (`test_build_site.py`).
 - La portada lleva al cuarto con una sola tecla, la azul, y los buscadores no guardan
-  `/cuarto/` (`test_build_site.py` y `test_room_page.py`).
+  `/workspace/` (`test_build_site.py` y `test_room_page.py`).
+- Cada dirección vieja lleva a la nueva, también sin JavaScript (`test_redirects.py` y,
+  en local, `tools/check-page.mjs`).
 - El script de Stella va solo en las páginas con dos secciones o más; en las demás no hay
   adónde saltar (`test_pages.py`).
 - Stella llega a la última línea al bajar y vuelve a la primera al subir. Mira hacia
@@ -324,7 +327,7 @@ carga sin JavaScript, consola y peso, y deja capturas para mirarlas.
   sale llena y sin vapor, y se dibuja solo al cambiar el fondo o el tamaño de la ventana.
   Esto se llama *renderizado bajo demanda*.
 - La cámara sigue al mouse, no al dedo.
-- `/cuarto/?medir` muestra los cuadros por segundo en una esquina.
+- `/workspace/?medir` muestra los cuadros por segundo en una esquina.
 - En las páginas, Stella va a la última línea que ya pasaste. Tu punto de lectura se
   calcula: al comienzo está al 30 % de la pantalla y al final de la página, al 100 %. Así
   llega a todas las líneas, también en las páginas cortas. Para que no vaya y venga en el
@@ -343,7 +346,7 @@ carga sin JavaScript, consola y peso, y deja capturas para mirarlas.
 
 ## Límites conocidos
 
-- La primera visita a `/cuarto/` baja unos 1 440 KB comprimidos, cerca del tope de 1
+- La primera visita a `/workspace/` baja unos 1 440 KB comprimidos, cerca del tope de 1
   500, y unos 1 020 son los tres modelos. Con la compresión meshopt de gltfpack bajarían
   a menos de la mitad, contando su decodificador: se midió con los 775 KB que pesaban
   antes de partir el avatar.

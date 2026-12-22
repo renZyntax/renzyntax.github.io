@@ -1,6 +1,6 @@
-// Pruebas de /cuarto/ que corren con Node:  node --test "tests/*.test.mjs"
+// Pruebas de /workspace/ que corren con Node:  node --test "tests/*.test.mjs"
 // Comprueban lo que pide la especificación del 2026-12-17: el script de
-// templates/cuarto.html que elige el fondo antes de pintar, y las funciones puras de
+// templates/workspace.html que elige el fondo antes de pintar, y las funciones puras de
 // static/js/room-view.js (los dos fondos, el giro con el cursor y el encuadre).
 // Los valores esperados de la cámara se calcularon aparte, con Python.
 
@@ -11,7 +11,7 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 const PROJECT = path.resolve(import.meta.dirname, "..");
-const TEMPLATE = readFileSync(path.join(PROJECT, "templates", "cuarto.html"), "utf8");
+const TEMPLATE = readFileSync(path.join(PROJECT, "templates", "workspace.html"), "utf8");
 const ROOM_VIEW_PATH = path.join(PROJECT, "static", "js", "room-view.js");
 const roomView = await import(new URL("../static/js/room-view.js", import.meta.url));
 
@@ -45,7 +45,7 @@ function runThemeScript({ search = "", stored = null, prefersDark = false, stora
   const dataset = {};
   const saved = [];
   const sandbox = {
-    location: { search, href: `http://localhost:9466/cuarto/${search}` },
+    location: { search, href: `http://localhost:9466/workspace/${search}` },
     matchMedia: query => ({
       media: query,
       matches: prefersDark && query.replaceAll(" ", "") === "(prefers-color-scheme:dark)",

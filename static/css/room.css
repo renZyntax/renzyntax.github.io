@@ -1,5 +1,5 @@
 /*
- * Estilos de /cuarto/: pantalla completa en dos filas, sin desplazamiento, con
+ * Estilos de /workspace/: pantalla completa en dos filas, sin desplazamiento, con
  * modo claro (de site.css) y modo noche (paleta de su kitty).
  */
 
@@ -81,7 +81,7 @@ html[data-theme="night"] {
   pointer-events: none;
 }
 
-/* Los cuadros por segundo de /cuarto/?medir. */
+/* Los cuadros por segundo de /workspace/?medir. */
 .room-rate {
   position: absolute;
   bottom: max(12px, env(safe-area-inset-bottom, 0px));

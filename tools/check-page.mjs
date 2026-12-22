@@ -1,7 +1,8 @@
 /* Sirve dist/ por HTTP con un servidor propio, abre cada página en un navegador sin
    ventana y revisa desborde, letras, contraste, imágenes, los saltos de Stella, el
    movimiento del cuarto, enlaces, teclado, carga sin JavaScript, consola y peso comprimido
-   en celular y escritorio. Deja capturas para mirarlas a ojo.
+   en celular y escritorio. De una dirección vieja, como /cuarto/, solo revisa que lleve a
+   la nueva. Deja capturas para mirarlas a ojo.
 
    Usa un perfil desechable: no toca tu navegador de uso diario.
    Antes de correrlo, genera el sitio con:  .venv/bin/python build_site.py
@@ -48,9 +49,12 @@ const VIEWPORTS = [
 
 // Topes en bytes comprimidos por página (salen de «Topes» en el plan del proyecto).
 const WEIGHT_LIMITS = {
-  "/cuarto/": 1_500_000,
+  "/workspace/": 1_500_000,
   default: 200_000,
 };
+
+// Una dirección vieja trae este <meta>, que dice a dónde lleva (templates/redirect.html).
+const REDIRECT_META = /<meta http-equiv="refresh" content="0; url=([^"]+)">/;
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -1121,6 +1125,40 @@ try {
     await send("Emulation.setEmulatedMedia", { features: [] });
   }
 
+  /** Espera a que el navegador llegue a una dirección y devuelve en cuál quedó. */
+  async function waitForRoute(expected, timeoutMs = 5000) {
+    const deadline = Date.now() + timeoutMs;
+    let route = "";
+    while (route !== expected && Date.now() < deadline) {
+      await sleep(50);
+      const { result } = await send("Page.getFrameTree");
+      route = result.frameTree.frame.url.slice(baseUrl.length);
+    }
+    return route;
+  }
+
+  /** Una dirección vieja lleva a la nueva: el script guarda el «?»; sin él salta el <meta>. */
+  async function checkRedirect({ route, url, target }) {
+    await send("Page.navigate", { url: `${url}?medir` });
+    const scripted = await waitForRoute(`${target}?medir`);
+    check(
+      `${route}: lleva a ${target} y guarda lo que va después del «?»`,
+      scripted === `${target}?medir`,
+      `quedó en ${scripted}`,
+    );
+
+    await send("Emulation.setScriptExecutionDisabled", { value: true });
+    await send("Page.navigate", { url });
+    const plain = await waitForRoute(target);
+    check(
+      `${route}: sin JavaScript también lleva a ${target}`,
+      plain === target,
+      `quedó en ${plain}`,
+    );
+    await sleep(300);
+    await send("Emulation.setScriptExecutionDisabled", { value: false });
+  }
+
   async function measureWeight(pageUrl) {
     await send("Network.enable");
     await send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -1209,11 +1247,16 @@ try {
       route,
       shotName: toShotName(route),
       url: `${baseUrl}${encodeURI(route)}`,
+      target: REDIRECT_META.exec(readFileSync(path.join(DIST_DIR, relPath), "utf8"))?.[1],
     };
   });
 
   for (const page of pages) {
     problems.length = 0;
+    if (page.target) {
+      await checkRedirect(page);
+      continue;
+    }
 
     for (const viewport of VIEWPORTS) {
       await setViewport(viewport);

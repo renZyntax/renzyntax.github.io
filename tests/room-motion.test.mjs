@@ -1,4 +1,4 @@
-// Pruebas del movimiento de /cuarto/ que corren con Node:  node --test "tests/*.test.mjs"
+// Pruebas del movimiento de /workspace/ que corren con Node:  node --test "tests/*.test.mjs"
 // Comprueban lo que pide la Fase 6 en sus dos primeros pasos: la pantalla que se va
 // escribiendo (static/js/room-monitor.js), lo que hace mi avatar y cuándo
 // (room-avatar.js), que su brazo llegue a la taza y a la boca sin atravesar nada

@@ -1,4 +1,4 @@
-// Funciones puras para lo que hace Stella en /cuarto/ y cuándo: saca lo que sigue de una
+// Funciones puras para lo que hace Stella en /workspace/ y cuándo: saca lo que sigue de una
 // baraja, encadena sus pasos (room-stella-plans.js) sin que nada salte entre uno y otro, y
 // encima le pone la cabeza, que mira lo que le llama la atención, y el parpadeo. Dan una
 // pose: room-stella-body.js la convierte en el lugar de cada pieza.

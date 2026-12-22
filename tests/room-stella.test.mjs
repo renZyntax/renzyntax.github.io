@@ -1,4 +1,4 @@
-// Pruebas de Stella en /cuarto/ que corren con Node:  node --test "tests/*.test.mjs"
+// Pruebas de Stella en /workspace/ que corren con Node:  node --test "tests/*.test.mjs"
 // Comprueban lo que pide la Fase 6: que los muebles que rodea midan lo mismo que en el
 // modelo (static/js/room-stella-path.js), que al andar no patine y sus patas alcancen
 // (room-stella-walk.js), que nada salte de un cuadro a otro (room-stella-moves.js, con las

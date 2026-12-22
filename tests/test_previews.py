@@ -3,7 +3,8 @@
 Al pegar un enlace, LinkedIn y WhatsApp leen del <head> el título, la descripción, la
 dirección y la imagen (la tarjeta), y Google puede usar la descripción en sus
 resultados. Esas etiquetas están una sola vez, en templates/base.html. Las llevan la
-portada y las páginas; la 404 y /cuarto/ no, porque los buscadores no las guardan.
+portada y las páginas; la 404, /workspace/ y /cuarto/, que lleva a ella, no, porque los
+buscadores no las guardan.
 
 Las descripciones se escriben en content/descriptions.toml: «inicio» es la portada y las
 demás se llaman como su página. Si el archivo no existe, el sitio sale sin ellas; si
@@ -173,9 +174,11 @@ def test_site_works_without_descriptions(tmp_path, route, title, _description):
     assert sorted(tags) == get_expected_tags(route, title, None)
 
 
-@pytest.mark.parametrize("page", ["404.html", "cuarto/index.html"])
+@pytest.mark.parametrize(
+    "page", ["404.html", "workspace/index.html", "cuarto/index.html"]
+)
 def test_hidden_pages_have_no_preview(tmp_path, page):
-    """La 404 y /cuarto/ no llevan descripción ni tarjeta."""
+    """La 404, /workspace/ y /cuarto/ no llevan descripción ni tarjeta."""
     content_dir = make_content_dir(tmp_path, DESCRIPTIONS)
 
     build_site(content_dir, TEMPLATES_DIR, STATIC_DIR, tmp_path / "dist")

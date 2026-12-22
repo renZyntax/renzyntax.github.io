@@ -1,4 +1,4 @@
-// Funciones puras para la sombra de Stella en /cuarto/: dónde cae sobre cada cosa que pisa
+// Funciones puras para la sombra de Stella en /workspace/: dónde cae sobre cada cosa que pisa
 // y qué tan oscura, según lo alto que va. Cada una lleva encima una lámina de su mismo
 // tamaño donde se dibuja: así la sombra no se corta en el borde de la alfombra ni sigue en
 // el aire al pasar el de la mesa.

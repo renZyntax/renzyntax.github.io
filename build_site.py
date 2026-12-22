@@ -10,16 +10,18 @@ Lo de static/ (letras, estilos, modelos) se copia tal cual a la raíz del sitio:
 static/fonts/ queda en /fonts/.
 Todas las páginas heredan de templates/base.html. Además de la portada (index.html)
 y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub Pages
-muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la
+muestra en cualquier dirección del sitio que no existe, y workspace/index.html, la
 página del cuarto en 3D, a la que lleva una tecla de la portada. Esa página pide sus
 módulos y sus modelos con la huella de su contenido en la dirección (fingerprint_files).
+Las direcciones que cambiaron (REDIRECTS) llevan a la nueva: /cuarto/ a /workspace/.
 Una página puede llevar imágenes, como la captura de un proyecto: van en el Markdown,
 cada una sola en su párrafo, y salen como una ventana chica, con su ancho y su alto. Si
 una imagen no está en static/ o no trae su descripción, el sitio no se genera.
 La portada y cada página llevan en el <head> la vista previa que muestran Google,
 LinkedIn y WhatsApp: la descripción sale de content/descriptions.toml (read_descriptions
 la revisa y, si falta una o está mal, el sitio no se genera) y la imagen es la tarjeta
-de static/tarjeta.png, que arma build_card.py. La 404 y /cuarto/ no la llevan.
+de static/tarjeta.png, que arma build_card.py. No la llevan la 404, /workspace/ ni las
+direcciones viejas.
 """
 
 import datetime
@@ -77,6 +79,8 @@ PAGE_SLUGS = (
     "habilidades",
     "eventos",
 )
+# Las direcciones que cambiaron: la vieja lleva a la nueva.
+REDIRECTS = {"cuarto": "/workspace/"}
 MONTH_NAMES = (
     "enero",
     "febrero",
@@ -695,11 +699,16 @@ def build_site(
     )
     not_found_page = environment.get_template("404.html").render(profile=profile)
     room_files = fingerprint_files(static_dir)
-    room_page = environment.get_template("cuarto.html").render(
+    room_page = environment.get_template("workspace.html").render(
         profile=profile,
         import_map={"imports": THREE_IMPORTS | room_files},
         room_script=room_files.get(ROOM_SCRIPT, ROOM_SCRIPT),
     )
+    redirect_template = environment.get_template("redirect.html")
+    redirect_pages = {
+        slug: redirect_template.render(profile=profile, target=target)
+        for slug, target in REDIRECTS.items()
+    }
     rendered_pages: dict[str, str] = {}
     for page in pages:
         template = environment.select_template([f"{page.slug}.html", "page.html"])
@@ -722,10 +731,10 @@ def build_site(
     shutil.copytree(static_dir, output_dir, ignore=STATIC_IGNORED, dirs_exist_ok=True)
     (output_dir / "index.html").write_text(home_page, encoding="utf-8")
     (output_dir / "404.html").write_text(not_found_page, encoding="utf-8")
-    room_dir = output_dir / "cuarto"
+    room_dir = output_dir / "workspace"
     room_dir.mkdir(parents=True, exist_ok=True)
     (room_dir / "index.html").write_text(room_page, encoding="utf-8")
-    for slug, html in rendered_pages.items():
+    for slug, html in (rendered_pages | redirect_pages).items():
         page_dir = output_dir / slug
         page_dir.mkdir(parents=True, exist_ok=True)
         (page_dir / "index.html").write_text(html, encoding="utf-8")

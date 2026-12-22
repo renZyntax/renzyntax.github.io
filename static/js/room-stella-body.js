@@ -1,4 +1,4 @@
-// Funciones puras para el cuerpo de Stella en /cuarto/: de una pose (room-stella-poses.js)
+// Funciones puras para el cuerpo de Stella en /workspace/: de una pose (room-stella-poses.js)
 // al lugar, el giro y el largo de cada pieza de stella.glb. Las poses van en centímetros
 // de ella, que mira a +Z con el piso en y = 0, y `root` dice en qué punto del cuarto está.
 // Los ángulos van en grados: con yaw positivo voltea a su izquierda (+X) y con pitch

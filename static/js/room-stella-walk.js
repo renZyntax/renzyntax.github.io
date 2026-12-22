@@ -1,4 +1,4 @@
-// Funciones puras para el paso de Stella en /cuarto/: de un rastro (room-stella-path.js) o
+// Funciones puras para el paso de Stella en /workspace/: de un rastro (room-stella-path.js) o
 // de un giro en el sitio a su pose en cada momento. Cada zarpa pisa donde el cuerpo va a
 // estar a la mitad de su apoyo y ahí se queda hasta que le toca avanzar: así no patina.
 // El lugar en el cuarto va en centímetros del cuarto, y la pose, en centímetros de ella.

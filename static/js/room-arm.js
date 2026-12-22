@@ -1,4 +1,4 @@
-// Funciones puras para el cuerpo de mi avatar en /cuarto/: de lo que hace en un momento
+// Funciones puras para el cuerpo de mi avatar en /workspace/: de lo que hace en un momento
 // (room-avatar.js) al lugar y el giro de cada parte del modelo y de su taza. Las medidas
 // van en metros; los ángulos, en grados; y los giros, en cuaterniones [x, y, z, w].
 // Sin dependencias ni acceso al DOM para poder probarlas directo con Node.
