@@ -1,7 +1,7 @@
 /* Sirve dist/ por HTTP con un servidor propio, abre cada página en un navegador sin
-   ventana y revisa desborde, letras, contraste, los saltos de Stella, el movimiento del
-   cuarto, enlaces, teclado, carga sin JavaScript, consola y peso comprimido en celular y
-   escritorio. Deja capturas para mirarlas a ojo.
+   ventana y revisa desborde, letras, contraste, imágenes, los saltos de Stella, el
+   movimiento del cuarto, enlaces, teclado, carga sin JavaScript, consola y peso comprimido
+   en celular y escritorio. Deja capturas para mirarlas a ojo.
 
    Usa un perfil desechable: no toca tu navegador de uso diario.
    Antes de correrlo, genera el sitio con:  .venv/bin/python build_site.py
@@ -174,6 +174,48 @@ const CONTRAST_CHECK = `(() => {
     }
   }
   return { measured, failures };
+})()`;
+
+/* Dice qué está mal en cada <img>. A un archivo cortado el navegador lo da por bueno si su
+   cabecera llegó: por eso se decodifica entero con ImageDecoder, que sí lo rechaza. El ancho
+   y el alto escritos deben ser los del archivo; con otros, la página salta cuando la imagen
+   llega. */
+const IMAGE_CHECK = `(async () => {
+  const isWhole = async image => {
+    try {
+      await image.decode();
+      const response = await fetch(image.currentSrc);
+      const type = response.headers.get("content-type");
+      if (await ImageDecoder.isTypeSupported(type)) {
+        await new ImageDecoder({ data: await response.arrayBuffer(), type }).decode();
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const failures = [];
+  for (const image of document.images) {
+    const source = image.getAttribute("src");
+    if (!await isWhole(image)) {
+      failures.push(source + " no carga entera");
+      continue;
+    }
+    const { naturalWidth, naturalHeight } = image;
+    const written = (image.getAttribute("width") ?? "?") + " × "
+      + (image.getAttribute("height") ?? "?");
+    const real = naturalWidth + " × " + naturalHeight;
+    if (written !== real) {
+      failures.push(source + " dice medir " + written + " y mide " + real);
+    }
+    const { width, height } = image.getBoundingClientRect();
+    const expectedHeight = width * naturalHeight / naturalWidth;
+    if (width === 0 || Math.abs(height - expectedHeight) > 1) {
+      failures.push(source + " sale deformada: " + width.toFixed() + " × " + height.toFixed()
+        + " px, y le tocan " + expectedHeight.toFixed() + " de alto");
+    }
+  }
+  return { count: document.images.length, failures };
 })()`;
 
 /* Dice en qué línea está Stella, a cuántos px de ella, qué pose se ve y si se mueve. Las
@@ -714,6 +756,16 @@ try {
     writeFileSync(path.join(SHOTS_DIR, `${name}.png`), Buffer.from(await capture(), "base64"));
   }
 
+  async function checkImages(label) {
+    const images = await evaluate(IMAGE_CHECK);
+    if (images.count === 0) return;
+    check(
+      `${label}: cargan las imágenes (${images.count}), con su tamaño y sin deformarse`,
+      images.failures.length === 0,
+      images.failures.join(" | "),
+    );
+  }
+
   async function checkLinks(route, pageUrl) {
     const links = await evaluate(`(() => [...document.querySelectorAll("a[href]")].map(anchor => {
       const rawAttr = anchor.getAttribute("href") ?? "";
@@ -1198,6 +1250,7 @@ try {
         contrast.failures.length === 0,
         contrast.failures.join(" | "),
       );
+      await checkImages(`${page.route} ${viewport.name}`);
 
       await shot(`${page.shotName}-${viewport.name}`);
       await checkStella(`${page.route} ${viewport.name}`);

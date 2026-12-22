@@ -63,7 +63,7 @@ sigue en pie.
 | `build_site.py` | Revisa `content/` y `templates/`, lee los certificados y las páginas como dataclasses, arma el HTML con Jinja2 y escribe `dist/` |
 | `content/` | Los datos y los textos: `profile.toml` (nombre, rol, ciudad, la frase de la portada y enlaces), `certificates/`, con un TOML por certificado, `pages/`, con un Markdown por página, y `descriptions.toml`, con lo que dice cada página en Google y al pegar su enlace |
 | `templates/` | Las plantillas de Jinja2: `base.html`, con el esqueleto del HTML y lo común del `<head>`; la portada, la 404, `/cuarto/`, la tarjeta (`card.html`) y `page.html`, que heredan de ella; `sobre-mi.html`, que hereda de `page.html`, y `partials/`, con los dibujos, que se suman con `{% include %}` |
-| `static/` | Lo que se copia tal cual: estilos, letras, ícono, la tarjeta, JavaScript, modelos y Three.js |
+| `static/` | Lo que se copia tal cual: estilos, letras, ícono, la tarjeta, las imágenes de las páginas (`img/`), JavaScript, modelos y Three.js |
 | `build_card.py` | Arma la tarjeta: abre `card.html` en un navegador sin ventana y guarda la captura en `static/tarjeta.png` |
 | `build_scene.py` | Arma los modelos desde `scene/` y dice cuántos triángulos y KB tiene cada uno |
 | `scene/` | El cuarto en Python, con numpy y pygltflib (ver «El cuarto, de Python al navegador») |
@@ -132,7 +132,12 @@ párrafo de entrada y un `##` por sección. Con cada una, `build_site.py` hace e
    (dónde y cuándo), y el que la cierra, las tecnologías. Cada uno recibe su clase de CSS.
 4. El HTML suelto sale como texto, y una dirección larga puede partirse después de cada
    «/», para que en el celular no se corte a mitad de palabra.
-5. La página se arma con `page.html`, salvo que haya una plantilla con su nombre: Sobre
+5. Una imagen va sola en su párrafo, `![rótulo](/img/captura.webp "descripción")`, y sale
+   como una ventana chica: el rótulo se lee en su barra y la descripción es su texto
+   alternativo (`alt`). En Markdown lo usual es al revés; aquí va así para que todo el
+   texto escrito se vea en la página. El ancho y el alto se leen de la cabecera del WebP,
+   sin sumar una dependencia, para que la página no salte cuando la imagen llega.
+6. La página se arma con `page.html`, salvo que haya una plantilla con su nombre: Sobre
    mí usa `sobre-mi.html`, que hereda de `page.html` y solo cambia el encabezado.
 
 El menú y las teclas de la portada salen de las páginas que existen: sin archivo no hay
@@ -227,6 +232,11 @@ Cada regla tiene una revisión que falla si se rompe:
   `test_content_models.py`, `test_pages.py` y `test_previews.py`).
 - El menú enlaza solo las páginas que existen y marca en cuál estás, y todo el texto de
   un Markdown llega a su página (`test_pages.py`).
+- Cada imagen de una página es un WebP que está en `static/` y trae su rótulo y su
+  descripción; si no, el sitio no se arma. La captura de FincaCore dice «datos de prueba
+  (demo)» en su barra (`test_page_images.py`).
+- Cada imagen carga entera, dice el ancho y el alto de su archivo y no sale deformada
+  (`tools/check-page.mjs`, en local).
 - Lo común del `<head>` está una sola vez, en `templates/base.html`, y cada página
   hereda de ella (`test_base_template.py`).
 - La portada y cada página llevan una sola vez las etiquetas de su vista previa, y
@@ -294,8 +304,8 @@ de afuera, así que las pruebas le pasan uno que se repite.
 `tools/check-page.mjs` corre en local, después de `build_site.py`. Sirve `dist/` con
 gzip, como GitHub Pages, y abre cada página en un navegador sin ventana, en tamaño de
 celular (390 px) y de escritorio (1440 px). Revisa desborde, letras, contraste (WCAG
-2.2, nivel AA), los saltos de Stella, que el cuarto se mueva, enlaces, teclado, carga sin
-JavaScript, consola y peso, y deja capturas para mirarlas.
+2.2, nivel AA), imágenes, los saltos de Stella, que el cuarto se mueva, enlaces, teclado,
+carga sin JavaScript, consola y peso, y deja capturas para mirarlas.
 
 ## En el navegador
 

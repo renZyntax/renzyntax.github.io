@@ -76,7 +76,8 @@ h2,
 h3,
 p,
 ul,
-ol {
+ol,
+figure {
   margin: 0;
 }
 
@@ -425,6 +426,40 @@ main {
 
 .tags {
   font-weight: 600;
+}
+
+/* Una imagen dentro del texto, como una ventana chica: su rótulo va en la barra. Los 4 px
+   son su borde: así una captura de 1360 px sale a 680 justos, nítida en una pantalla retina. */
+.shot {
+  max-width: calc(40em + 4px);
+  overflow: hidden;
+  border: var(--line);
+  border-radius: 12px;
+}
+
+/* La primera columna mide al menos lo que los puntos: en un celular angosto, el rótulo se
+   corre a la derecha y no los pisa. */
+.shot .bar {
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 0;
+  font-size: 14px;
+}
+
+.shot .dots {
+  gap: 6px;
+}
+
+.shot .dots i {
+  width: 9px;
+  height: 9px;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 @container (min-width: 760px) {

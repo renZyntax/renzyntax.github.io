@@ -275,7 +275,7 @@ def test_every_room_file_carries_its_fingerprint(room_html):
 def test_changing_a_file_changes_only_its_address(tmp_path, room_html):
     """Otro contenido es otra dirección, y lo que no cambió se queda con la suya."""
     static_dir = tmp_path / "static"
-    for folder in ("js", "models"):
+    for folder in ("img", "js", "models"):
         shutil.copytree(STATIC_DIR / folder, static_dir / folder)
     with (static_dir / "models" / "avatar.glb").open("ab") as model:
         model.write(b"otro")

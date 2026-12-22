@@ -10,6 +10,8 @@ Es una aplicación de escritorio para la granja de gallinas ponedoras de mi fami
 
 La construyo en Python, con PyQt6, SQLAlchemy y SQLite, y tiene cerca de 500 pruebas automatizadas. Todavía no se usa en la granja.
 
+![datos de prueba (demo)](/img/fincacore-inicio.webp "Pantalla de inicio de FincaCore. Arriba, los pendientes de hoy: un cobro vencido, los huevos y la comida que falta anotar y los productos que se están acabando. Abajo, el margen del periodo.")
+
 Python · PyQt6 · SQLAlchemy · SQLite · pytest
 
 ## API y sitio de pedidos

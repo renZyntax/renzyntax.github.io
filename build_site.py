@@ -13,6 +13,9 @@ y cada página del portafolio (<slug>/index.html), escribe 404.html, que GitHub 
 muestra en cualquier dirección del sitio que no existe, y cuarto/index.html, la
 página del cuarto en 3D, a la que lleva una tecla de la portada. Esa página pide sus
 módulos y sus modelos con la huella de su contenido en la dirección (fingerprint_files).
+Una página puede llevar imágenes, como la captura de un proyecto: van en el Markdown,
+cada una sola en su párrafo, y salen como una ventana chica, con su ancho y su alto. Si
+una imagen no está en static/ o no trae su descripción, el sitio no se genera.
 La portada y cada página llevan en el <head> la vista previa que muestran Google,
 LinkedIn y WhatsApp: la descripción sale de content/descriptions.toml (read_descriptions
 la revisa y, si falta una o está mal, el sitio no se genera) y la imagen es la tarjeta
@@ -63,6 +66,8 @@ THREE_IMPORTS = {
 }
 ROOM_SCRIPT = "/js/room.js"
 FINGERPRINT_LENGTH = 10
+# Lo que se lee de un WebP: ahí termina el tamaño en los tres tipos que existen.
+WEBP_HEADER_SIZE = 30
 
 # El orden del menú y de la portada.
 PAGE_SLUGS = (
@@ -268,7 +273,29 @@ def _render_text(
     return text
 
 
+def _render_image(
+    _renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    _options: OptionsDict,
+    _env: EnvType,
+) -> str:
+    """Escribe una imagen debajo de una barra con su rótulo, como las ventanas."""
+    image = tokens[index]
+    label = escapeHtml(_plain_text(image))
+    source = escapeHtml(str(image.attrs["src"]))
+    description = escapeHtml(str(image.attrs["title"]))
+    size = f'width="{image.attrs["width"]}" height="{image.attrs["height"]}"'
+    return (
+        '<figcaption class="bar">'
+        '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+        f"<span>{label}</span></figcaption>"
+        f'<img src="{source}" alt="{description}" {size}/>'
+    )
+
+
 MARKDOWN.add_render_rule("text", _render_text)
+MARKDOWN.add_render_rule("image", _render_image)
 
 
 def _render_tokens(tokens: list[Token]) -> Markup:
@@ -298,8 +325,88 @@ def _classify_section_paragraphs(tokens: list[Token]) -> None:
             token.attrSet("class", "tags")
 
 
-def parse_page(slug: str, text: str) -> Page:
-    """Lee una página en Markdown y separa título, lead, introducción y secciones."""
+def read_webp_size(path: Path) -> tuple[int, int] | None:
+    """Devuelve el ancho y el alto de un WebP, o None si el archivo no lo es.
+
+    Los lee de la cabecera, que los guarda distinto en cada tipo de WebP.
+    """
+    with path.open("rb") as image_file:
+        header = image_file.read(WEBP_HEADER_SIZE)
+    if len(header) < WEBP_HEADER_SIZE:
+        return None
+    if header[:4] != b"RIFF" or header[8:12] != b"WEBP":
+        return None
+
+    kind = header[12:16]
+    if kind == b"VP8L":
+        # Sin pérdida: dos números de 14 bits seguidos, cada uno menos 1.
+        size = int.from_bytes(header[21:25], "little")
+        return (size & 0x3FFF) + 1, (size >> 14 & 0x3FFF) + 1
+    if kind == b"VP8 ":
+        # Con pérdida: dos de 2 bytes; los 2 bits de arriba son de la escala.
+        width = int.from_bytes(header[26:28], "little")
+        height = int.from_bytes(header[28:30], "little")
+        return width & 0x3FFF, height & 0x3FFF
+    if kind == b"VP8X":
+        # Con transparencia o datos extra: dos de 3 bytes, cada uno menos 1.
+        width = int.from_bytes(header[24:27], "little")
+        height = int.from_bytes(header[27:30], "little")
+        return width + 1, height + 1
+    return None
+
+
+def _read_image_size(image: Token, static_dir: Path) -> tuple[int, int]:
+    """Revisa los textos y el archivo de una imagen, y devuelve su ancho y su alto."""
+    source = str(image.attrs["src"])
+    description = str(image.attrs.get("title", ""))
+    if not _plain_text(image).strip() or not description.strip():
+        raise InvalidPageError(
+            f"la imagen «{source}» necesita un rótulo y una descripción: "
+            f'![rótulo]({source} "descripción")'
+        )
+    if not source.startswith("/"):
+        raise InvalidPageError(f"la ruta de la imagen «{source}» debe empezar con «/»")
+    path = static_dir / source.lstrip("/")
+    if not path.is_file():
+        raise InvalidPageError(f"la imagen «{source}» no está en static/")
+    size = read_webp_size(path)
+    if size is None:
+        raise InvalidPageError(f"la imagen «{source}» no es un WebP")
+    return size
+
+
+def _frame_images(tokens: list[Token], static_dir: Path) -> None:
+    """Revisa cada imagen, le pone su tamaño y cambia su párrafo por un <figure>."""
+    for index, token in enumerate(tokens):
+        children = token.children or []
+        images = [child for child in children if child.type == "image"]
+        if not images:
+            continue
+        image = images[0]
+        opening = tokens[index - 1]
+        is_alone = (
+            len(children) == 1
+            and opening.type == "paragraph_open"
+            and opening.level == 0
+        )
+        if not is_alone:
+            raise InvalidPageError(
+                f"la imagen «{image.attrs['src']}» debe ir sola en su párrafo"
+            )
+        image.attrs["width"], image.attrs["height"] = _read_image_size(
+            image, static_dir
+        )
+        closing = tokens[index + 1]
+        opening.type, closing.type = "figure_open", "figure_close"
+        opening.tag = closing.tag = "figure"
+        opening.attrSet("class", "shot")
+
+
+def parse_page(slug: str, text: str, static_dir: Path = STATIC_DIR) -> Page:
+    """Lee una página en Markdown y separa título, lead, introducción y secciones.
+
+    Las imágenes que nombra se buscan en static_dir.
+    """
     tokens = MARKDOWN.parse(text)
     if not tokens or not _is_heading(tokens[0], "h1"):
         raise InvalidPageError("la primera línea debe ser el título: «# Título»")
@@ -308,6 +415,7 @@ def parse_page(slug: str, text: str) -> Page:
     if not title.strip():
         raise InvalidPageError("la primera línea debe ser el título: «# Título»")
 
+    _frame_images(tokens, static_dir)
     body_tokens = tokens[3:]
     if any(_is_heading(token, "h1") for token in body_tokens):
         raise InvalidPageError(
@@ -398,6 +506,7 @@ def _build_certificates_page(
 def read_pages(
     content_dir: Path,
     certificates: list[Certificate],
+    static_dir: Path = STATIC_DIR,
 ) -> tuple[list[Page], list[str]]:
     """Lee content/pages/*.md en el orden de PAGE_SLUGS y revisa cada página."""
     pages_dir = content_dir / "pages"
@@ -418,7 +527,7 @@ def read_pages(
             continue
 
         try:
-            page = parse_page(slug, path.read_text(encoding="utf-8"))
+            page = parse_page(slug, path.read_text(encoding="utf-8"), static_dir)
         except InvalidPageError as error:
             problems.append(f"{relative_path}: {error}")
             if slug == "certificados":
@@ -555,7 +664,7 @@ def build_site(
             + "\n".join(certificate_problems)
         )
 
-    pages, page_problems = read_pages(content_dir, certificates)
+    pages, page_problems = read_pages(content_dir, certificates, static_dir)
     if page_problems:
         raise InvalidPageError(
             "El sitio no se generó: hay páginas mal escritas.\n"
