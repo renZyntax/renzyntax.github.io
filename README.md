@@ -23,10 +23,12 @@ python3.14 -m venv .venv
 .venv/bin/mypy
 .venv/bin/pytest
 .venv/bin/python build_site.py
-.venv/bin/python -m http.server --directory dist
+.venv/bin/python -m http.server --protocol HTTP/1.1 --directory dist
 ```
 
-Luego abre http://localhost:8000.
+Luego abre http://localhost:8000. Con `--protocol HTTP/1.1` el servidor reusa las
+conexiones; sin eso, algunas cargas del workspace en 3D fallan, porque pide muchos
+archivos a la vez.
 
 La imagen que sale al pegar un enlace del sitio en LinkedIn o WhatsApp es
 `static/tarjeta.png`. Se arma aparte, con Edge o Chrome instalado, y hay que rearmarla
