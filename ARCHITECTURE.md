@@ -72,7 +72,7 @@ sigue en pie.
 | `static/js/room-avatar.js` | Cálculos puros de lo que hace mi avatar y cuándo: teclear, mirar la pantalla y tomar café |
 | `static/js/room-arm.js` | Cálculos puros de dónde va cada parte de su cuerpo y su taza en cada momento |
 | `static/js/room-steam.js` | Cálculo puro del vapor del café |
-| `static/js/room-stella-*.js` | En construcción, la página todavía no los carga: cálculos puros de las poses de Stella, el camino que rodea los muebles, su paso y sus movimientos (sentarse, saltar, lamerse, amasar) |
+| `static/js/room-stella.js` y `room-stella-*.js` | En construcción, la página todavía no los carga: cálculos puros de lo que hace Stella y cuándo, sus poses, el camino que rodea los muebles, su paso y sus movimientos (sentarse, saltar, lamerse, amasar, dormir) |
 | `static/js/monitor-code.js` | La forma de un archivo real de mi repo `kitty-estilo-hyprland`, para el monitor |
 | `static/js/stella.js` | El salto de Stella en las páginas: mira el scroll, la cambia de línea y anima su dibujo |
 | `static/js/stella-path.js` | Cálculos puros del salto: qué línea le toca, hacia dónde mira, cuánto dura y por dónde va |

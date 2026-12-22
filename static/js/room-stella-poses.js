@@ -119,6 +119,12 @@ export const KNEAD = createPose({
   lids: 1,
 });
 
+/** Amasando en su cama: la cola descansa sobre el borde, que es redondo y más alto. */
+export const BED_KNEAD = {
+  ...KNEAD,
+  tail: [[24, -10], [70, 0], [106, 0], [118, 0], [128, 0], [139, 0], [150, 0]],
+};
+
 /**
  * Enroscada en su cama: el lomo sobre un círculo, con la cabeza encima de las zarpas y la
  * cola alrededor. Las patas se hunden un poco en el cojín.

@@ -169,28 +169,41 @@ export function findRoute(from, to) {
   return null;
 }
 
+/** Cuánto mide el camino hasta cada una de sus esquinas. */
+function measureRoute(route) {
+  let travelled = 0;
+  return route.map((point, i) => {
+    if (i > 0) travelled += gap(route[i - 1], point);
+    return travelled;
+  });
+}
+
 /** El punto del camino que mira al seguirlo: un poco más allá del que tiene más cerca. */
-function aimPoint(route, travelled) {
-  let left = travelled;
-  for (let i = 1; i < route.length; i += 1) {
-    const length = gap(route[i - 1], route[i]);
-    if (left <= length) {
-      const share = length === 0 ? 1 : left / length;
-      return route[i - 1].map((value, axis) => value + (route[i][axis] - value) * share);
-    }
-    left -= length;
+function aimPoint(route, marks, travelled) {
+  const end = route.length - 1;
+  if (travelled > marks[end]) {
+    // Pasado el final, sigue derecho: así llega sin doblarse.
+    const heading = yawTowards(route[end - 1], route[end]);
+    return stepFrom(route[end], heading, travelled - marks[end]);
   }
-  // Pasado el final, sigue derecho: así llega sin doblarse.
-  const [before, last] = route.slice(-2);
-  return stepFrom(last, yawTowards(before, last), left);
+  // Busca el tramo partiendo por la mitad: un círculo tiene casi cien.
+  let [low, high] = [0, end];
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (marks[middle] < travelled) low = middle;
+    else high = middle;
+  }
+  const length = marks[high] - marks[low];
+  const share = length === 0 ? 1 : (travelled - marks[low]) / length;
+  return route[low].map((value, axis) => value + (route[high][axis] - value) * share);
 }
 
 /** Cuánto del camino lleva recorrido: el punto más cercano, sin volver atrás. */
-function advanceAlong(route, travelled, point, total) {
+function advanceAlong(route, marks, travelled, point) {
   let best = travelled;
   let nearest = Infinity;
-  for (let s = travelled; s <= Math.min(travelled + 8, total + 1); s += 0.5) {
-    const distance = gap(aimPoint(route, s), point);
+  for (let s = travelled; s <= Math.min(travelled + 8, marks.at(-1) + 1); s += 0.5) {
+    const distance = gap(aimPoint(route, marks, s), point);
     if (distance < nearest) [best, nearest] = [s, distance];
   }
   return best;
@@ -201,14 +214,14 @@ function advanceAlong(route, travelled, point, total) {
  * [x, z, yaw], sin curvas más cerradas que su radio de giro. El yaw no da saltos de 360.
  */
 export function followRoute(route, yaw) {
-  const total = route.slice(1).reduce((sum, point, i) => sum + gap(route[i], point), 0);
+  const marks = measureRoute(route);
   const maxTurn = TRACK_STEP / TURN_RADIUS / DEG_TO_RAD;
   const track = [[...route[0], yaw]];
   let travelled = 0;
-  while (travelled < total - TRACK_STEP / 2 && track.length < MAX_TRACK_LENGTH) {
+  while (travelled < marks.at(-1) - TRACK_STEP / 2 && track.length < MAX_TRACK_LENGTH) {
     const [x, z, heading] = track.at(-1);
-    travelled = advanceAlong(route, travelled, [x, z], total);
-    const aim = aimPoint(route, travelled + LOOK_AHEAD);
+    travelled = advanceAlong(route, marks, travelled, [x, z]);
+    const aim = aimPoint(route, marks, travelled + LOOK_AHEAD);
     const wanted = angleBetween(heading, yawTowards([x, z], aim));
     const turn = Math.min(Math.max(wanted * 0.18, -maxTurn), maxTurn);
     const next = track.length > STRAIGHT_START ? heading + turn : heading;

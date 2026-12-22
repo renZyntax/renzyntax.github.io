@@ -22,7 +22,7 @@ const DRINK_AT = 2.6;
 const LOWER_AT = 4.2;
 const PUT_DOWN_AT = 5.45;
 const RETURN_AT = 5.6;
-const SIP_SECONDS = 6.7;
+export const SIP_SECONDS = 6.7;
 const TILT_SECONDS = 0.5;
 
 // Hacia dónde voltea la cabeza, en grados: el yaw positivo es a su izquierda.
@@ -37,7 +37,8 @@ const TERMINALS_CHANCE = 0.5;
 // Qué tan rápido voltea: en medio segundo ya casi llegó.
 const HEAD_STIFFNESS = 9;
 
-function pickNumber({ min, max }, random) {
+/** Un número al azar entre dos. */
+export function pickNumber({ min, max }, random) {
   return min + (max - min) * random();
 }
 
@@ -120,7 +121,8 @@ function springTo(value, speed, goal, seconds) {
   return [goal + (gap + push) * decay, (speed - HEAD_STIFFNESS * push) * decay];
 }
 
-function turnHead(head, goal, seconds) {
+/** La cabeza después de esos segundos: { yaw, pitch } y lo rápido que gira cada uno. */
+export function turnHead(head, goal, seconds) {
   const [yaw, yawSpeed] = springTo(head.yaw, head.yawSpeed, goal.yaw, seconds);
   const [pitch, pitchSpeed] = springTo(head.pitch, head.pitchSpeed, goal.pitch, seconds);
   return { yaw, pitch, yawSpeed, pitchSpeed };

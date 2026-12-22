@@ -1,6 +1,6 @@
 // Funciones puras para lo que Stella hace en /cuarto/ sin caminar: pasar de una pose a
-// otra, esperar, saltar, lamerse, amasar, parpadear y sacar la lengua. Cada una sale de la
-// pose en que está y da un paso, { seconds, poseAt(t) }, que empieza justo en esa pose:
+// otra, esperar, dormir, saltar, lamerse, amasar, parpadear y sacar la lengua. Cada una sale
+// de la pose en que está y da un paso, { seconds, poseAt(t) }, que empieza justo en esa pose:
 // así nada salta, aunque el paso anterior haya terminado un poco torcido.
 // Las poses van en centímetros de ella y su lugar (`root`), en centímetros del cuarto.
 // Sin acceso al DOM para poder probarlas directo con Node.
@@ -41,6 +41,8 @@ const RAISED_TAIL = 82;
 
 const BREATH_SECONDS = 3.2;
 const BREATH = 0.02;
+// Dormida respira más hondo: con menos, enroscada no se nota.
+const SLEEPING_BREATH = 0.04;
 const TAIL_SWAY_SECONDS = 2.8;
 
 const GRAVITY = 981;
@@ -142,25 +144,40 @@ export function planPose(from, to, seconds, root = from.root) {
   };
 }
 
-/** Se queda como está: respira y, de pie, mueve la cola despacio. La cabeza va libre. */
-export function planHold(from, seconds, breath = BREATH) {
+/** Un respiro tras otro, enteros: empieza y termina con el pecho como estaba. */
+function breathAt(time, seconds, depth) {
   const breaths = Math.max(Math.round(seconds / BREATH_SECONDS), 1);
+  return depth * Math.sin((Math.PI * breaths * time) / seconds) ** 2;
+}
+
+/** Se queda como está: respira y, de pie, mueve la cola despacio. La cabeza va libre. */
+export function planHold(from, seconds) {
   return {
     seconds,
     isHeadFree: true,
     poseAt(time) {
       const strength = envelope(time, seconds, Math.min(seconds / 2, 0.8));
-      const wave = Math.sin((Math.PI * breaths * time) / seconds) ** 2;
       const beat = (2 * Math.PI * time) / TAIL_SWAY_SECONDS;
       return {
         ...from,
-        breath: from.breath + breath * wave,
+        breath: from.breath + breathAt(time, seconds, BREATH),
         tail: from.tail.map(([yaw, pitch], i) => [
           yaw + strength * 2.2 * (i + 1) * Math.sin(beat - 0.5 * i),
           pitch,
         ]),
       };
     },
+  };
+}
+
+/** Duerme como está: respira hondo y nada más se mueve. */
+export function planSleep(from, seconds) {
+  return {
+    seconds,
+    poseAt: (time) => ({
+      ...from,
+      breath: from.breath + breathAt(time, seconds, SLEEPING_BREATH),
+    }),
   };
 }
 
